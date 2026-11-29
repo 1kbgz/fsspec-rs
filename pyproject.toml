@@ -174,7 +174,7 @@ verbose = true
 abi3 = true
 module = "fsspec_rs"
 path = "."
-<<<<<<< before updating
+env = { PYO3_BUILD_EXTENSION_MODULE = "1" }
 target-dir = "project"
 artifact-manifest = true
 
@@ -208,9 +208,6 @@ bundled = ["capi"]
 external = ["capi"]
 static = ["direct"]
 direct = ["direct"]
-=======
-env = { PYO3_BUILD_EXTENSION_MODULE = "1" }
->>>>>>> after updating
 
 [tool.hatch.build.targets.sdist]
 packages = [

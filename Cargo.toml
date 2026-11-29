@@ -11,10 +11,9 @@ crate-type = ["cdylib"]
 
 [dependencies]
 fsspec_rs = { path = "./rust", version = "*" }
-<<<<<<< before updating
 fsspec_rs_bridge = { path = "./rust/bridge", version = "*" }
 fsspec_sys = { path = "./rust/sys", version = "*", optional = true }
-pyo3 = { version = "0.30.1", features = ["abi3", "extension-module", "multiple-pymethods"] }
+pyo3 = { version = "0.30.1", features = ["abi3", "multiple-pymethods"] }
 
 # hatch-rs selects the route from HATCH_RS_LIBRARY_SOURCE: `capi` links the
 # shared libfsspec, `direct` compiles the backends and registry in.
@@ -22,9 +21,6 @@ pyo3 = { version = "0.30.1", features = ["abi3", "extension-module", "multiple-p
 default = ["direct"]
 capi = ["dep:fsspec_sys"]
 direct = []
-=======
-pyo3 = { version = "0.29.2", features = ["abi3", "multiple-pymethods"] }
->>>>>>> after updating
 
 [profile.release]
 panic = 'abort'
