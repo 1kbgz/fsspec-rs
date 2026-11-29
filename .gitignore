@@ -172,5 +172,6 @@ s3fs
 # AI
 ROADMAP.md
 AGENTS.md
+HUMANS.md
 .github/hooks/sdlc.json
 .superpowers
