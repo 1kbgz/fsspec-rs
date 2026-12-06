@@ -83,7 +83,7 @@ jobs:
 
       - name: Check and test WebAssembly build
         run: make -C rust check-wasm test-wasm
-        if: matrix.name == 'ubuntu-24.04'
+        if: matrix.platform.name == 'ubuntu-24.04'
 
       - name: Build
         run: make build
@@ -91,7 +91,7 @@ jobs:
 
       - name: Start MinIO
         run: make minio-start
-        if: matrix.os == 'ubuntu-24.04'
+        if: matrix.platform.os == 'ubuntu-24.04'
 
       - name: Test
         run: make coverage
@@ -103,11 +103,11 @@ jobs:
 
       - name: Test S3 against MinIO
         run: make test-s3
-        if: matrix.os == 'ubuntu-24.04'
+        if: matrix.platform.os == 'ubuntu-24.04'
   
       - name: Stop MinIO
         run: make minio-stop
-        if: ${{ always() && matrix.os == 'ubuntu-24.04' }}
+        if: ${{ always() && matrix.platform.os == 'ubuntu-24.04' }}
 
       - name: Upload test results (Python)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -138,12 +138,6 @@ jobs:
       - name: Build distributions (Linux x86_64)
         run: |
           rm -rf dist
-<<<<<<< before updating
-          # Cargo caches the dry-run registry by target path, even when package contents change.
-          CARGO_TARGET_DIR="$RUNNER_TEMP/cargo-package-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" make dist-rs
-          make dist-py-sdist
-=======
->>>>>>> after updating
           make dist-py-wheel
           make dist-check
         shell: bash
@@ -173,7 +167,8 @@ jobs:
 
       - name: Build source distributions
         run: |
-          make dist-rs
+          # Cargo caches the dry-run registry by target path, even when package contents change.
+          CARGO_TARGET_DIR="$RUNNER_TEMP/cargo-package-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" make dist-rs
           make dist-py-sdist
           make dist-check
         if: matrix.platform.name == 'ubuntu-24.04' && matrix.python.primary

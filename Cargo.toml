@@ -11,7 +11,6 @@ crate-type = ["cdylib"]
 
 [dependencies]
 fsspec_rs = { path = "./rust", version = "*" }
-<<<<<<< before updating
 fsspec_rs_bridge = { path = "./rust/bridge", version = "*" }
 fsspec_sys = { path = "./rust/sys", version = "*", optional = true }
 pyo3 = { version = "0.30.1", features = ["abi3", "multiple-pymethods"] }
@@ -22,9 +21,6 @@ pyo3 = { version = "0.30.1", features = ["abi3", "multiple-pymethods"] }
 default = ["direct"]
 capi = ["dep:fsspec_sys"]
 direct = []
-=======
-pyo3 = { version = "0.30.1", features = ["abi3", "multiple-pymethods"] }
->>>>>>> after updating
 
 [profile.release]
 panic = 'abort'
