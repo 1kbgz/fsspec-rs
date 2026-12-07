@@ -6,8 +6,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use git2::{ErrorCode, Oid, Repository};
 
 use crate::{
-    FileInfo, FileSystem, FileType, FilesystemFactory, FsError, FsFile, FsOptions, FsResult,
-    OpenMode, OpenOptions, SharedFileSystem,
+    ByteRange, Condition, FileInfo, FileSystem, FileType, FilesystemFactory, FsError, FsFile,
+    FsOptions, FsResult, IoCapabilities, OpenMode, OpenOptions, OperationError, RangeReadOptions,
+    RangeReadResult, ReadOptions, ReadResult, SharedFileSystem, Validator,
 };
 
 fn git_error(e: git2::Error) -> FsError {
@@ -138,6 +139,40 @@ impl GitFs {
             _ => Ok((repo.find_blob(id).map_err(git_error)?, mode)),
         }
     }
+    fn checked_blob<'r>(
+        &self,
+        repo: &'r Repository,
+        path: &str,
+        condition: Option<&Condition>,
+    ) -> Result<(git2::Blob<'r>, Validator), OperationError> {
+        let scope = format!(
+            "git:{:?}",
+            (&self.path, &self.reference, path.trim_matches('/'))
+        );
+        match condition {
+            Some(Condition::Missing) => {
+                return Err(
+                    FsError::InvalidArgument("Missing is only valid for writes".into()).into(),
+                )
+            }
+            Some(Condition::Match(v)) if v.scope != scope => {
+                return Err(FsError::InvalidArgument(
+                    "validator belongs to a different object".into(),
+                )
+                .into())
+            }
+            _ => {}
+        }
+        let (blob, _) = self.blob(repo, path)?;
+        let validator = Validator {
+            scope,
+            value: blob.id().to_string(),
+        };
+        if matches!(condition, Some(Condition::Match(v)) if v != &validator) {
+            return Err(OperationError::Conflict(path.into()));
+        }
+        Ok((blob, validator))
+    }
 }
 
 fn metadata(repo: &Repository, path: &str, id: Oid, mode: i32) -> FsResult<FileInfo> {
@@ -223,6 +258,43 @@ impl FileSystem for GitFs {
         let (blob, _) = self.blob(&repo, path)?;
         let (start, end) = crate::fs::byte_range(blob.size() as u64, start, end);
         Ok(blob.content()[start as usize..end as usize].to_vec())
+    }
+    fn read(&self, path: &str, options: ReadOptions) -> Result<ReadResult, OperationError> {
+        let repo = self.repo.lock().unwrap_or_else(PoisonError::into_inner);
+        let (blob, validator) = self.checked_blob(&repo, path, options.condition.as_ref())?;
+        let (start, end) = crate::fs::byte_range(blob.size() as u64, options.start, options.end);
+        Ok(ReadResult {
+            data: blob.content()[start as usize..end as usize].to_vec(),
+            validator: Some(validator),
+        })
+    }
+    fn read_ranges(
+        &self,
+        path: &str,
+        ranges: &[ByteRange],
+        options: RangeReadOptions,
+    ) -> Result<RangeReadResult, OperationError> {
+        crate::ranges::validate_options(&options)?;
+        let repo = self.repo.lock().unwrap_or_else(PoisonError::into_inner);
+        let (blob, validator) = self.checked_blob(&repo, path, options.condition.as_ref())?;
+        let data = ranges
+            .iter()
+            .map(|range| {
+                let (start, end) =
+                    crate::fs::byte_range(blob.size() as u64, range.start, range.end);
+                blob.content()[start as usize..end as usize].to_vec()
+            })
+            .collect();
+        Ok(RangeReadResult {
+            data,
+            validator: Some(validator),
+        })
+    }
+    fn io_capabilities(&self) -> IoCapabilities {
+        IoCapabilities {
+            read_match: true,
+            ..Default::default()
+        }
     }
     fn rm_file(&self, _: &str) -> FsResult<()> {
         Err(readonly())

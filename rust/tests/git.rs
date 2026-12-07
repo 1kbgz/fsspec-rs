@@ -87,3 +87,45 @@ fn recognizes_windows_drive_prefixes_and_branch_paths() {
         (None, Some("refs/tags/v1"), "a/b")
     );
 }
+
+#[test]
+fn range_reads_use_scoped_blob_validators() {
+    use fsspec_rs::{ByteRange, Condition, ErrorKind, RangeReadOptions};
+    let temp = tempfile::tempdir().unwrap();
+    let repo = Repository::init_bare(temp.path()).unwrap();
+    let first = commit(&repo, b"abcdef", None);
+    let fs = GitFs::new(temp.path(), "HEAD").unwrap();
+    let validator = fs
+        .read("file", Default::default())
+        .unwrap()
+        .validator
+        .unwrap();
+    let options = RangeReadOptions {
+        condition: Some(Condition::Match(validator.clone())),
+        ..Default::default()
+    };
+    let ranges = [
+        ByteRange {
+            start: Some(-2),
+            end: None,
+        },
+        ByteRange {
+            start: None,
+            end: Some(2),
+        },
+    ];
+    let result = fs.read_ranges("file", &ranges, options.clone()).unwrap();
+    assert_eq!(result.data, [b"ef", b"ab"]);
+    assert_eq!(result.validator, Some(validator));
+    assert_eq!(
+        fs.read_ranges("link", &[], options.clone())
+            .unwrap_err()
+            .kind(),
+        ErrorKind::Invalid
+    );
+    commit(&repo, b"123456", Some(first));
+    assert_eq!(
+        fs.read_ranges("file", &[], options).unwrap_err().kind(),
+        ErrorKind::Conflict
+    );
+}
