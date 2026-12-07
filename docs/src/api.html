@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>API reference &#8212; fsspec-rs v0.4.1</title>
+    <title>API reference &#8212; fsspec-rs v0.5.0</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../../_static/fuma.css?v=ca04d621" />
     <link rel="stylesheet" type="text/css" href="../../_static/fuma-code.css?v=a950e949" />
@@ -16,7 +16,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="../../_static/fonts/fuma-fonts.css?v=c2892c73" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/custom.css?v=88c24c6a" />
-    <script src="../../_static/documentation_options.js?v=c87aa342"></script>
+    <script src="../../_static/documentation_options.js?v=1dd76d02"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -49,7 +49,7 @@
   <div class="fd-subnav-inner">
     <button type="button" class="fd-icon-button fd-sidebar-toggle" aria-controls="fd-sidebar" aria-expanded="false" aria-label="Toggle navigation" title="Toggle navigation">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="fd-icon "><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg>
-    </button><a class="fd-brand" href="../../index.html"><span class="fd-brand-name">fsspec-rs v0.4.1</span>
+    </button><a class="fd-brand" href="../../index.html"><span class="fd-brand-name">fsspec-rs v0.5.0</span>
 </a>
 
     <div class="fd-nav-actions">
@@ -64,7 +64,7 @@
 
 <aside id="fd-sidebar" aria-label="Documentation">
   <div class="fd-sidebar-header">
-    <div class="fd-sidebar-brand-row"><a class="fd-brand" href="../../index.html"><span class="fd-brand-name">fsspec-rs v0.4.1</span>
+    <div class="fd-sidebar-brand-row"><a class="fd-brand" href="../../index.html"><span class="fd-brand-name">fsspec-rs v0.5.0</span>
 </a>
       <button type="button" class="fd-icon-button fd-sidebar-collapse" aria-label="Collapse sidebar" title="Collapse sidebar"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="fd-icon "><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button>
     </div>
@@ -625,7 +625,7 @@
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">GitFileSystem</span></code></p></td>
-<td><p>Read a working or bare repository at HEAD, a branch, a tag, or a commit.</p></td>
+<td><p>Read committed Git files, or write one file per commit on a named bare branch.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#fsspec_rs.LocalFileSystem" title="fsspec_rs.LocalFileSystem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LocalFileSystem</span></code></a></p></td>
 <td><p>Local filesystem backed by the Rust <code class="docutils literal notranslate"><span class="pre">LocalFs</span></code> implementation.</p></td>
@@ -661,7 +661,14 @@
 </pre></div>
 </div>
 <p>The native Rust and C registries use <code class="docutils literal notranslate"><span class="pre">git:///srv/project:v1.0&#64;data/orders.csv</span></code>. A native Rust build needs the <code class="docutils literal notranslate"><span class="pre">git</span></code> Cargo feature, enabled by default. The backend reads local objects through libgit2. Use a commit ID for a stable snapshot across operations. Branch reads follow new commits. Each open handle keeps its original bytes.</p>
-<p>Listings include the object’s hex ID and Git mode. Symlinks return the committed link text. Submodules appear as entries with mode <code class="docutils literal notranslate"><span class="pre">160000</span></code>. Tree paths use UTF-8. Opening a file buffers its blob in memory. Writes are unsupported.</p>
+<p>Listings include the object’s hex ID and Git mode. Symlinks return the committed link text. Submodules appear as entries with mode <code class="docutils literal notranslate"><span class="pre">160000</span></code>. Tree paths use UTF-8. Open handles buffer their blob in memory. A single <code class="docutils literal notranslate"><span class="pre">read_ranges</span></code> resolves one blob for all requested offsets. Pass <code class="docutils literal notranslate"><span class="pre">Match(fs.read(path).validator)</span></code> to check the blob on a later read.</p>
+<p>For writes, select a local bare repository and a named branch. Configure Git’s <code class="docutils literal notranslate"><span class="pre">user.name</span></code> and <code class="docutils literal notranslate"><span class="pre">user.email</span></code> in the repository or user config.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">fs</span> <span class="o">=</span> <span class="n">fsspec</span><span class="o">.</span><span class="n">filesystem</span><span class="p">(</span><span class="s2">"git-rs"</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="s2">"/srv/project.git"</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="s2">"main"</span><span class="p">,</span> <span class="n">writable</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"data/orders.csv"</span><span class="p">,</span> <span class="s2">"xb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">orders</span><span class="p">:</span>
+    <span class="n">orders</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">b</span><span class="s2">"id,price</span><span class="se">\n</span><span class="s2">1,25</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Closing a successful write creates one commit. Use <code class="docutils literal notranslate"><span class="pre">wb</span></code> to replace or create a file and <code class="docutils literal notranslate"><span class="pre">xb</span></code> to create it exclusively. A new bare repository can receive its first commit on its named default branch. Flushing keeps bytes private. An exceptional exit from <code class="docutils literal notranslate"><span class="pre">fs.open</span></code> or an explicit <code class="docutils literal notranslate"><span class="pre">discard()</span></code> abandons the write. If the branch tip changed after open, commit raises a conflict and preserves the current tip. Tags and commit IDs remain read-only.</p>
 </section>
 <section id="filesystems">
 <h2>Filesystems<a class="headerlink" href="#filesystems" title="Link to this heading">¶</a></h2>
@@ -1326,7 +1333,8 @@ environment variables)</p></li>
 </dl>
 <p>Key, secret and optional token are selected together from one source.
 <code class="docutils literal notranslate"><span class="pre">client_options</span></code> accepts <code class="docutils literal notranslate"><span class="pre">connect_timeout</span></code> and <code class="docutils literal notranslate"><span class="pre">request_timeout</span></code> in
-seconds, and <code class="docutils literal notranslate"><span class="pre">max_retries</span></code>. Typed writes always disable automatic retries.</p>
+seconds, <code class="docutils literal notranslate"><span class="pre">max_retries</span></code>, and <code class="docutils literal notranslate"><span class="pre">conditional_multipart</span></code> for endpoints supporting
+create-only multipart completion. Typed writes always disable automatic retries.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="fsspec_rs.S3FileSystem.protocol">
 <span class="sig-name descname"><span class="pre">protocol</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('s3-rs',)</span></em><a class="headerlink" href="#fsspec_rs.S3FileSystem.protocol" title="Link to this definition">¶</a></dt>
@@ -1945,7 +1953,8 @@ leave file unchanged, if backend allows this</p></li>
 <h2>S3 configuration<a class="headerlink" href="#s3-configuration" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">S3FileSystem</span></code> and <code class="docutils literal notranslate"><span class="pre">RustS3Fs</span></code> accept <code class="docutils literal notranslate"><span class="pre">client_options</span></code>, a dictionary with
 <code class="docutils literal notranslate"><span class="pre">connect_timeout</span></code> and <code class="docutils literal notranslate"><span class="pre">request_timeout</span></code> in finite positive seconds, and
-<code class="docutils literal notranslate"><span class="pre">max_retries</span></code> as a nonnegative integer. Unknown keys and invalid values are
+<code class="docutils literal notranslate"><span class="pre">max_retries</span></code> as a nonnegative integer. The optional boolean <code class="docutils literal notranslate"><span class="pre">conditional_multipart</span></code>
+enables or disables create-only multipart completion. Unknown keys and invalid values are
 rejected. Omitted settings retain the backend defaults: 5 seconds to connect,
 30 seconds per request, and 10 retries. Typed writes always use zero retries;
 the setting applies to the general client used by reads and legacy operations.
@@ -2110,10 +2119,20 @@ Uncompressed text handles returned by <code class="docutils literal notranslate"
 Explicit flushes can pass text to the underlying handle. External wrappers,
 including compression and <code class="docutils literal notranslate"><span class="pre">fsspec.open</span></code>’s <code class="docutils literal notranslate"><span class="pre">OpenFile</span></code>, control their own close
 behavior; their exception handling is outside this lifecycle contract.</p>
-<p>S3 exclusive handles still buffer the complete object. Ordinary S3 writers use
-multipart uploads for large objects; abandoned uploads are aborted on a
-best-effort basis. A process crash can leave multipart uploads requiring the
-store’s retention policy.</p>
+<p>S3 exclusive handles (<code class="docutils literal notranslate"><span class="pre">xb</span></code>) keep 64 KiB in memory while writing and spill larger
+writes to a temporary file to preserve seeking. On close, objects up to one part use
+a conditional PUT. Larger objects upload one part at a time and use
+<code class="docutils literal notranslate"><span class="pre">If-None-Match:</span> <span class="pre">*</span></code> on multipart completion. The part size is the larger of
+<code class="docutils literal notranslate"><span class="pre">block_size</span></code> and 5 MiB. Temporary disk usage can reach the object size. A crash
+during multipart upload may leave parts for the bucket’s lifecycle policy to remove.</p>
+<p>AWS endpoints selected by the native client enable conditional completion by default.
+For a custom endpoint, verify that two completions for the same key produce a single
+winner, then pass <code class="docutils literal notranslate"><span class="pre">client_options={&quot;conditional_multipart&quot;:</span> <span class="pre">True}</span></code>. The default for
+custom endpoints rejects large exclusive uploads at commit. A lost completion
+response triggers a streaming size and SHA-256 check. Failure to establish the
+result raises an error reporting an unknown outcome. The legacy C file API returns
+<code class="docutils literal notranslate"><span class="pre">FSSPEC_IO</span></code> with that explanation in its last-error message. These buffering rules
+apply to file handles. One-shot <code class="docutils literal notranslate"><span class="pre">write</span></code> and <code class="docutils literal notranslate"><span class="pre">pipe_file</span></code> calls take a complete payload.</p>
 </section>
 <section id="range-reads">
 <h2>Range reads<a class="headerlink" href="#range-reads" title="Link to this heading">¶</a></h2>
