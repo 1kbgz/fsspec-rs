@@ -93,7 +93,7 @@ impl RustS3Fs {
         if let Some(options) = client_options {
             for (key, value) in options.iter() {
                 let key: String = key.extract()?;
-                if value.is_instance_of::<pyo3::types::PyBool>() {
+                if key != "conditional_multipart" && value.is_instance_of::<pyo3::types::PyBool>() {
                     return Err(pyo3::exceptions::PyTypeError::new_err(format!(
                         "{key} must be numeric, not bool"
                     )));
@@ -117,6 +117,9 @@ impl RustS3Fs {
                         } else {
                             client.request_timeout = Some(timeout);
                         }
+                    }
+                    "conditional_multipart" => {
+                        client.conditional_multipart = Some(value.extract()?)
                     }
                     "max_retries" => client.max_retries = Some(value.extract()?),
                     _ => {

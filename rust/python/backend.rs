@@ -59,6 +59,9 @@ mod route {
                 options.insert(name.into(), timeout.as_secs_f64().to_string());
             }
         }
+        if let Some(enabled) = client.conditional_multipart {
+            options.insert("conditional_multipart".into(), enabled.to_string());
+        }
         if let Some(max_retries) = client.max_retries {
             options.insert("max_retries".into(), max_retries.to_string());
         }

@@ -54,7 +54,8 @@ Listings include the object's hex ID and Git mode. Symlinks return the committed
 
 `S3FileSystem` and `RustS3Fs` accept `client_options`, a dictionary with
 `connect_timeout` and `request_timeout` in finite positive seconds, and
-`max_retries` as a nonnegative integer. Unknown keys and invalid values are
+`max_retries` as a nonnegative integer. The optional boolean `conditional_multipart`
+enables or disables create-only multipart completion. Unknown keys and invalid values are
 rejected. Omitted settings retain the backend defaults: 5 seconds to connect,
 30 seconds per request, and 10 retries. Typed writes always use zero retries;
 the setting applies to the general client used by reads and legacy operations.
@@ -224,10 +225,21 @@ Explicit flushes can pass text to the underlying handle. External wrappers,
 including compression and `fsspec.open`'s `OpenFile`, control their own close
 behavior; their exception handling is outside this lifecycle contract.
 
-S3 exclusive handles still buffer the complete object. Ordinary S3 writers use
-multipart uploads for large objects; abandoned uploads are aborted on a
-best-effort basis. A process crash can leave multipart uploads requiring the
-store's retention policy.
+S3 exclusive handles (`xb`) keep 64 KiB in memory while writing and spill larger
+writes to a temporary file to preserve seeking. On close, objects up to one part use
+a conditional PUT. Larger objects upload one part at a time and use
+`If-None-Match: *` on multipart completion. The part size is the larger of
+`block_size` and 5 MiB. Temporary disk usage can reach the object size. A crash
+during multipart upload may leave parts for the bucket's lifecycle policy to remove.
+
+AWS endpoints selected by the native client enable conditional completion by default.
+For a custom endpoint, verify that two completions for the same key produce a single
+winner, then pass `client_options={"conditional_multipart": True}`. The default for
+custom endpoints rejects large exclusive uploads at commit. A lost completion
+response triggers a streaming size and SHA-256 check. Failure to establish the
+result raises an error reporting an unknown outcome. The legacy C file API returns
+`FSSPEC_IO` with that explanation in its last-error message. These buffering rules
+apply to file handles. One-shot `write` and `pipe_file` calls take a complete payload.
 
 ## Range reads
 

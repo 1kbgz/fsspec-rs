@@ -26,7 +26,8 @@ class S3FileSystem(FileSystem):
 
     Key, secret and optional token are selected together from one source.
     ``client_options`` accepts ``connect_timeout`` and ``request_timeout`` in
-    seconds, and ``max_retries``. Typed writes always disable automatic retries.
+    seconds, ``max_retries``, and ``conditional_multipart`` for endpoints supporting
+    create-only multipart completion. Typed writes always disable automatic retries.
     """
 
     protocol = ("s3-rs",)
