@@ -80,12 +80,14 @@ pub struct FilesystemRegistry {
 
 impl Default for FilesystemRegistry {
     /// A registry with `file` and `local` ([`LocalFs`]), `memory` ([`MemoryFs`]), and, with
-    /// the `s3` feature, `s3` (`S3Fs`).
+    /// the respective features enabled, `s3` (`S3Fs`) and native `git` (`GitFs`).
     fn default() -> Self {
         let mut registry = Self::empty();
         registry.register("file", local_filesystem);
         registry.register("local", local_filesystem);
         registry.register("memory", memory_filesystem);
+        #[cfg(all(feature = "git", not(target_arch = "wasm32")))]
+        registry.register("git", crate::git::GitFactory);
         #[cfg(feature = "s3")]
         registry.register("s3", S3Factory);
         registry

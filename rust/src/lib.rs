@@ -23,6 +23,10 @@ pub mod types;
 
 mod async_fs;
 mod fs;
+#[cfg(all(feature = "git", not(target_arch = "wasm32")))]
+mod git;
+#[cfg(all(feature = "git", not(target_arch = "wasm32")))]
+pub use git::GitFs;
 mod local;
 mod memory;
 mod ranges;

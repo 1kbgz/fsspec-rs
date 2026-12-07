@@ -63,6 +63,7 @@ develop = [
 [project.entry-points."fsspec.specs"]
 file-rs = "fsspec_rs.local:LocalFileSystem"
 local-rs = "fsspec_rs.local:LocalFileSystem"
+git-rs = "fsspec_rs.git:GitFileSystem"
 memory-rs = "fsspec_rs.memory:MemoryFileSystem"
 s3-rs = "fsspec_rs.s3:S3FileSystem"
 
