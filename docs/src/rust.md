@@ -361,8 +361,15 @@ existing instance-metadata provider remains available. Profiles, SSO and
 `credential_process` are not implemented. AWS endpoint environment variables
 are not imported; custom endpoints require `endpoint_url`.
 
-`S3Fs::with_client_options(config, S3ClientOptions)` accepts transport overrides;
-`S3Fs::new(config)` retains defaults. `S3Config` fields are unchanged.
+`S3Fs::with_client_options(config, S3ClientOptions)` accepts transport overrides.
+Construct the non-exhaustive options with `Default`, then assign the fields you need.
+
+```rust
+let mut options = fsspec_rs::S3ClientOptions::default();
+options.max_retries = Some(3);
+```
+
+Use `S3Fs::new(config)` for the defaults.
 
 | Field                   | Rust type          | Default            | Meaning                                                                            |
 | ----------------------- | ------------------ | ------------------ | ---------------------------------------------------------------------------------- |

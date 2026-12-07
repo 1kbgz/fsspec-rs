@@ -215,7 +215,14 @@ impl S3Config {
     }
 }
 
-/// Transport settings for S3. Omitted values retain object_store defaults.
+/// Transport settings for S3. Start with the defaults and set individual fields.
+///
+/// ```
+/// use fsspec_rs::S3ClientOptions;
+/// let mut options = S3ClientOptions::default();
+/// options.max_retries = Some(3);
+/// ```
+#[non_exhaustive]
 #[derive(Clone, Debug, Default)]
 pub struct S3ClientOptions {
     pub connect_timeout: Option<Duration>,
