@@ -161,14 +161,14 @@
 </div>
 <section class="tex2jax_ignore mathjax_ignore" id="fsspec-rs">
 <h1>fsspec-rs<a class="headerlink" href="#fsspec-rs" title="Link to this heading">¶</a></h1>
-<p>Use Rust-backed local and S3 filesystems through fsspec.</p>
+<p>Use Rust-backed local, memory, Git and S3 filesystems through fsspec.</p>
 <p><a class="reference external" href="https://github.com/1kbgz/fsspec-rs/actions/workflows/build.yaml"><img alt="Build Status" src="https://github.com/1kbgz/fsspec-rs/actions/workflows/build.yaml/badge.svg?branch=main&amp;event=push" /></a>
 <a class="reference external" href="https://codecov.io/gh/1kbgz/fsspec-rs"><img alt="codecov" src="https://codecov.io/gh/1kbgz/fsspec-rs/branch/main/graph/badge.svg" /></a>
 <a class="reference external" href="https://github.com/1kbgz/fsspec-rs"><img alt="License" src="https://img.shields.io/github/license/1kbgz/fsspec-rs" /></a>
 <a class="reference external" href="https://pypi.python.org/pypi/fsspec-rs"><img alt="PyPI" src="https://img.shields.io/pypi/v/fsspec-rs.svg" /></a></p>
 <p><code class="docutils literal notranslate"><span class="pre">fsspec-rs</span></code> provides Python classes that inherit from <code class="docutils literal notranslate"><span class="pre">fsspec.AbstractFileSystem</span></code>
 and delegate core I/O to Rust. The native Rust crate provides shared filesystem
-traits, local and S3 backends, and read caches. A separate bridge crate adapts
+traits, these backends, and read caches. A separate bridge crate adapts
 Python fsspec implementations for Rust callers.</p>
 <section id="documentation">
 <h2>Documentation<a class="headerlink" href="#documentation" title="Link to this heading">¶</a></h2>
@@ -176,6 +176,7 @@ Python fsspec implementations for Rust callers.</p>
 <a class="reference internal" href="docs/src/how-to.html"><span class="std std-doc">Use Rust-backed filesystems</span></a> covers backend selection, S3
 endpoints, and caching. <a class="reference internal" href="docs/src/how-to-rust.html"><span class="std std-doc">Use the Rust crates</span></a> covers native
 and Python-backed Rust access.</p>
+<p>See <a class="reference internal" href="docs/src/api.html#local-git-repositories"><span class="std std-ref">local Git repositories</span></a> for reading files by branch, tag or commit.</p>
 <p>Look up <a class="reference internal" href="docs/src/filesystems.html"><span class="std std-doc">filesystem behavior</span></a>,
 <a class="reference internal" href="docs/src/rust.html"><span class="std std-doc">Rust traits and types</span></a>, or the <a class="reference internal" href="docs/src/api.html"><span class="std std-doc">Python API</span></a>.
 <a class="reference internal" href="docs/src/explanation.html"><span class="std std-doc">Why fsspec-rs uses explicit protocols and shared traits</span></a>

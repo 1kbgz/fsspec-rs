@@ -149,6 +149,9 @@
     </button>
     <div id="fd-toc-mobile" hidden><ul class="fd-toc-list">
   <li class="fd-toc-item" data-depth="1">
+    <a href="#local-git-repositories">Local Git repositories</a>
+  </li>
+  <li class="fd-toc-item" data-depth="1">
     <a href="#filesystems">Filesystems</a>
   </li>
   <li class="fd-toc-item" data-depth="2">
@@ -621,26 +624,45 @@
 <h1>API reference<a class="headerlink" href="#api-reference" title="Link to this heading">¶</a></h1>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#fsspec_rs.LocalFileSystem" title="fsspec_rs.LocalFileSystem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LocalFileSystem</span></code></a></p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">GitFileSystem</span></code></p></td>
+<td><p>Read a working or bare repository at HEAD, a branch, a tag, or a commit.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#fsspec_rs.LocalFileSystem" title="fsspec_rs.LocalFileSystem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LocalFileSystem</span></code></a></p></td>
 <td><p>Local filesystem backed by the Rust <code class="docutils literal notranslate"><span class="pre">LocalFs</span></code> implementation.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#fsspec_rs.LocalFile" title="fsspec_rs.LocalFile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LocalFile</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#fsspec_rs.LocalFile" title="fsspec_rs.LocalFile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LocalFile</span></code></a></p></td>
 <td><p>File-like wrapper delegating to the Rust <code class="docutils literal notranslate"><span class="pre">RustLocalFile</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#fsspec_rs.S3FileSystem" title="fsspec_rs.S3FileSystem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">S3FileSystem</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#fsspec_rs.S3FileSystem" title="fsspec_rs.S3FileSystem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">S3FileSystem</span></code></a></p></td>
 <td><p>S3 filesystem backed by the Rust <code class="docutils literal notranslate"><span class="pre">S3Fs</span></code> implementation.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#fsspec_rs.S3File" title="fsspec_rs.S3File"><code class="xref py py-obj docutils literal notranslate"><span class="pre">S3File</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#fsspec_rs.S3File" title="fsspec_rs.S3File"><code class="xref py py-obj docutils literal notranslate"><span class="pre">S3File</span></code></a></p></td>
 <td><p>File-like wrapper delegating to the Rust <code class="docutils literal notranslate"><span class="pre">RustS3File</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#fsspec_rs.FileInfo" title="fsspec_rs.FileInfo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FileInfo</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#fsspec_rs.FileInfo" title="fsspec_rs.FileInfo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FileInfo</span></code></a></p></td>
 <td><p>Python-visible file metadata, analogous to the dict returned by fsspec's info().</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#fsspec_rs.FileType" title="fsspec_rs.FileType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FileType</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#fsspec_rs.FileType" title="fsspec_rs.FileType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FileType</span></code></a></p></td>
 <td><p>Python-visible enum for file types.</p></td>
 </tr>
 </tbody>
 </table>
+<section id="local-git-repositories">
+<h2>Local Git repositories<a class="headerlink" href="#local-git-repositories" title="Link to this heading">¶</a></h2>
+<p>Open a committed file by branch, tag, or commit ID. The default revision is <code class="docutils literal notranslate"><span class="pre">HEAD</span></code>. Both working repositories and bare repositories are supported.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">fsspec</span>
+
+<span class="k">with</span> <span class="n">fsspec</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"git-rs:///srv/project:v1.0@data/orders.csv"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"rt"</span><span class="p">)</span> <span class="k">as</span> <span class="n">orders</span><span class="p">:</span>
+    <span class="n">header</span> <span class="o">=</span> <span class="n">orders</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span>
+
+<span class="n">fs</span> <span class="o">=</span> <span class="n">fsspec</span><span class="o">.</span><span class="n">filesystem</span><span class="p">(</span><span class="s2">"git-rs"</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="s2">"/srv/project"</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="s2">"main"</span><span class="p">)</span>
+<span class="n">entries</span> <span class="o">=</span> <span class="n">fs</span><span class="o">.</span><span class="n">ls</span><span class="p">(</span><span class="s2">"data"</span><span class="p">)</span>
+<span class="n">blob_id</span> <span class="o">=</span> <span class="n">fs</span><span class="o">.</span><span class="n">ukey</span><span class="p">(</span><span class="s2">"data/orders.csv"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The native Rust and C registries use <code class="docutils literal notranslate"><span class="pre">git:///srv/project:v1.0&#64;data/orders.csv</span></code>. A native Rust build needs the <code class="docutils literal notranslate"><span class="pre">git</span></code> Cargo feature, enabled by default. The backend reads local objects through libgit2. Use a commit ID for a stable snapshot across operations. Branch reads follow new commits. Each open handle keeps its original bytes.</p>
+<p>Listings include the object’s hex ID and Git mode. Symlinks return the committed link text. Submodules appear as entries with mode <code class="docutils literal notranslate"><span class="pre">160000</span></code>. Tree paths use UTF-8. Opening a file buffers its blob in memory. Writes are unsupported.</p>
+</section>
 <section id="filesystems">
 <h2>Filesystems<a class="headerlink" href="#filesystems" title="Link to this heading">¶</a></h2>
 <dl class="py class">
@@ -2443,6 +2465,9 @@ blocks are allowed to be. Disallows further writing to this file.</p>
       <path class="fd-toc-track" fill="none" />
       <path class="fd-toc-thumb" fill="none" />
     </svg><ul class="fd-toc-list">
+  <li class="fd-toc-item" data-depth="1">
+    <a href="#local-git-repositories">Local Git repositories</a>
+  </li>
   <li class="fd-toc-item" data-depth="1">
     <a href="#filesystems">Filesystems</a>
   </li>

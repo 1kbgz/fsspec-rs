@@ -6,6 +6,7 @@
 .. autosummary::
    :nosignatures:
 
+   GitFileSystem
    LocalFileSystem
    LocalFile
    S3FileSystem
@@ -13,6 +14,25 @@
    FileInfo
    FileType
 ```
+
+## Local Git repositories
+
+Open a committed file by branch, tag, or commit ID. The default revision is `HEAD`. Both working repositories and bare repositories are supported.
+
+```python
+import fsspec
+
+with fsspec.open("git-rs:///srv/project:v1.0@data/orders.csv", mode="rt") as orders:
+    header = orders.readline()
+
+fs = fsspec.filesystem("git-rs", path="/srv/project", ref="main")
+entries = fs.ls("data")
+blob_id = fs.ukey("data/orders.csv")
+```
+
+The native Rust and C registries use `git:///srv/project:v1.0@data/orders.csv`. A native Rust build needs the `git` Cargo feature, enabled by default. The backend reads local objects through libgit2. Use a commit ID for a stable snapshot across operations. Branch reads follow new commits. Each open handle keeps its original bytes.
+
+Listings include the object's hex ID and Git mode. Symlinks return the committed link text. Submodules appear as entries with mode `160000`. Tree paths use UTF-8. Opening a file buffers its blob in memory. Writes are unsupported.
 
 ## Filesystems
 
