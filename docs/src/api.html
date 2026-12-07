@@ -245,12 +245,6 @@
     <a href="#fsspec_rs.LocalFileSystem.du">LocalFileSystem.du()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
-    <a href="#fsspec_rs.LocalFileSystem.read_text">LocalFileSystem.read_text()</a>
-  </li>
-  <li class="fd-toc-item" data-depth="3">
-    <a href="#fsspec_rs.LocalFileSystem.write_text">LocalFileSystem.write_text()</a>
-  </li>
-  <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.LocalFileSystem.get_file">LocalFileSystem.get_file()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
@@ -302,6 +296,9 @@
     <a href="#fsspec_rs.LocalFileSystem.read_bytes">LocalFileSystem.read_bytes()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
+    <a href="#fsspec_rs.LocalFileSystem.read_text">LocalFileSystem.read_text()</a>
+  </li>
+  <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.LocalFileSystem.rename">LocalFileSystem.rename()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
@@ -315,6 +312,9 @@
   </li>
   <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.LocalFileSystem.write_bytes">LocalFileSystem.write_bytes()</a>
+  </li>
+  <li class="fd-toc-item" data-depth="3">
+    <a href="#fsspec_rs.LocalFileSystem.write_text">LocalFileSystem.write_text()</a>
   </li>
   <li class="fd-toc-item" data-depth="2">
     <a href="#fsspec_rs.S3FileSystem">S3FileSystem</a>
@@ -392,9 +392,6 @@
     <a href="#fsspec_rs.S3FileSystem.find">S3FileSystem.find()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
-    <a href="#fsspec_rs.S3FileSystem.read_text">S3FileSystem.read_text()</a>
-  </li>
-  <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.S3FileSystem.cat">S3FileSystem.cat()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
@@ -453,6 +450,9 @@
   </li>
   <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.S3FileSystem.read_bytes">S3FileSystem.read_bytes()</a>
+  </li>
+  <li class="fd-toc-item" data-depth="3">
+    <a href="#fsspec_rs.S3FileSystem.read_text">S3FileSystem.read_text()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.S3FileSystem.rename">S3FileSystem.rename()</a>
@@ -899,7 +899,7 @@ end of file, respectively</p></li>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="fsspec_rs.LocalFileSystem.pipe_file">
-<span class="sig-name descname"><span class="pre">pipe_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bytes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">condition</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Match</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Missing</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/fsspec_rs/local.html#LocalFileSystem.pipe_file"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#fsspec_rs.LocalFileSystem.pipe_file" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">pipe_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bytes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'overwrite'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">condition</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Match</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Missing</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/fsspec_rs/local.html#LocalFileSystem.pipe_file"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#fsspec_rs.LocalFileSystem.pipe_file" title="Link to this definition">¶</a></dt>
 <dd><p>Set the bytes of given file</p>
 </dd></dl>
 
@@ -1001,40 +1001,6 @@ when used by glob, but users usually only want files.</p></li>
 <li><p><em>refer to bytes used.</em></p></li>
 </ul>
 </p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="fsspec_rs.LocalFileSystem.read_text">
-<span class="sig-name descname"><span class="pre">read_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encoding</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">errors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">newline</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference internal" href="../../_modules/fsspec_rs/local.html#LocalFileSystem.read_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#fsspec_rs.LocalFileSystem.read_text" title="Link to this definition">¶</a></dt>
-<dd><p>Get the contents of the file as a string.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>path</strong> (<em>str</em>) – URL of file on this filesystems</p></li>
-<li><p><strong>encoding</strong> (same as <cite>open</cite>.)</p></li>
-<li><p><strong>errors</strong> (same as <cite>open</cite>.)</p></li>
-<li><p><strong>newline</strong> (same as <cite>open</cite>.)</p></li>
-</ul>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="fsspec_rs.LocalFileSystem.write_text">
-<span class="sig-name descname"><span class="pre">write_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encoding</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">errors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">newline</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/fsspec_rs/local.html#LocalFileSystem.write_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#fsspec_rs.LocalFileSystem.write_text" title="Link to this definition">¶</a></dt>
-<dd><p>Write the text to the given file.</p>
-<p>An existing file will be overwritten.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>path</strong> (<em>str</em>) – URL of file on this filesystems</p></li>
-<li><p><strong>value</strong> (<em>str</em>) – Text to write.</p></li>
-<li><p><strong>encoding</strong> (same as <cite>open</cite>.)</p></li>
-<li><p><strong>errors</strong> (same as <cite>open</cite>.)</p></li>
-<li><p><strong>newline</strong> (same as <cite>open</cite>.)</p></li>
-</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -1238,6 +1204,22 @@ will go within.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="fsspec_rs.LocalFileSystem.read_text">
+<span class="sig-name descname"><span class="pre">read_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encoding</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">errors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">newline</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#fsspec_rs.LocalFileSystem.read_text" title="Link to this definition">¶</a></dt>
+<dd><p>Get the contents of the file as a string.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>path</strong> (<em>str</em>) – URL of file on this filesystems</p></li>
+<li><p><strong>encoding</strong> (same as <cite>open</cite>.)</p></li>
+<li><p><strong>errors</strong> (same as <cite>open</cite>.)</p></li>
+<li><p><strong>newline</strong> (same as <cite>open</cite>.)</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="fsspec_rs.LocalFileSystem.rename">
 <span class="sig-name descname"><span class="pre">rename</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path2</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#fsspec_rs.LocalFileSystem.rename" title="Link to this definition">¶</a></dt>
 <dd><p>Alias of <cite>AbstractFileSystem.mv</cite>.</p>
@@ -1282,6 +1264,24 @@ way of delegating credentials.</p>
 <dt class="sig sig-object py" id="fsspec_rs.LocalFileSystem.write_bytes">
 <span class="sig-name descname"><span class="pre">write_bytes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#fsspec_rs.LocalFileSystem.write_bytes" title="Link to this definition">¶</a></dt>
 <dd><p>Alias of <cite>AbstractFileSystem.pipe_file</cite>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="fsspec_rs.LocalFileSystem.write_text">
+<span class="sig-name descname"><span class="pre">write_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encoding</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">errors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">newline</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#fsspec_rs.LocalFileSystem.write_text" title="Link to this definition">¶</a></dt>
+<dd><p>Write the text to the given file.</p>
+<p>An existing file will be overwritten.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>path</strong> (<em>str</em>) – URL of file on this filesystems</p></li>
+<li><p><strong>value</strong> (<em>str</em>) – Text to write.</p></li>
+<li><p><strong>encoding</strong> (same as <cite>open</cite>.)</p></li>
+<li><p><strong>errors</strong> (same as <cite>open</cite>.)</p></li>
+<li><p><strong>newline</strong> (same as <cite>open</cite>.)</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 </dd></dl>
@@ -1513,7 +1513,7 @@ end of file, respectively</p></li>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="fsspec_rs.S3FileSystem.pipe_file">
-<span class="sig-name descname"><span class="pre">pipe_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bytes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">condition</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Match</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Missing</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/fsspec_rs/s3.html#S3FileSystem.pipe_file"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#fsspec_rs.S3FileSystem.pipe_file" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">pipe_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bytes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'overwrite'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">condition</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Match</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Missing</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/fsspec_rs/s3.html#S3FileSystem.pipe_file"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#fsspec_rs.S3FileSystem.pipe_file" title="Link to this definition">¶</a></dt>
 <dd><p>Set the bytes of given file</p>
 </dd></dl>
 
@@ -1574,22 +1574,6 @@ if callable, it will be called with a single OSError instance as argument</p></l
 <li><p><strong>withdirs</strong> (<em>bool</em>) – Whether to include directory paths in the output. This is True
 when used by glob, but users usually only want files.</p></li>
 <li><p><strong>ls.</strong> (<em>kwargs are passed to</em>)</p></li>
-</ul>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="fsspec_rs.S3FileSystem.read_text">
-<span class="sig-name descname"><span class="pre">read_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encoding</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">errors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">newline</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference internal" href="../../_modules/fsspec_rs/s3.html#S3FileSystem.read_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#fsspec_rs.S3FileSystem.read_text" title="Link to this definition">¶</a></dt>
-<dd><p>Get the contents of the file as a string.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>path</strong> (<em>str</em>) – URL of file on this filesystems</p></li>
-<li><p><strong>encoding</strong> (same as <cite>open</cite>.)</p></li>
-<li><p><strong>errors</strong> (same as <cite>open</cite>.)</p></li>
-<li><p><strong>newline</strong> (same as <cite>open</cite>.)</p></li>
 </ul>
 </dd>
 </dl>
@@ -1837,6 +1821,22 @@ will go within.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="fsspec_rs.S3FileSystem.read_text">
+<span class="sig-name descname"><span class="pre">read_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encoding</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">errors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">newline</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#fsspec_rs.S3FileSystem.read_text" title="Link to this definition">¶</a></dt>
+<dd><p>Get the contents of the file as a string.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>path</strong> (<em>str</em>) – URL of file on this filesystems</p></li>
+<li><p><strong>encoding</strong> (same as <cite>open</cite>.)</p></li>
+<li><p><strong>errors</strong> (same as <cite>open</cite>.)</p></li>
+<li><p><strong>newline</strong> (same as <cite>open</cite>.)</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="fsspec_rs.S3FileSystem.rename">
 <span class="sig-name descname"><span class="pre">rename</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path2</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#fsspec_rs.S3FileSystem.rename" title="Link to this definition">¶</a></dt>
 <dd><p>Alias of <cite>AbstractFileSystem.mv</cite>.</p>
@@ -2036,6 +2036,11 @@ validators. Missing is valid only for writes. Unknown condition types raise
 unsupported conditions raise <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>. Conflicts raise
 <code class="docutils literal notranslate"><span class="pre">ConflictError</span></code>, an <code class="docutils literal notranslate"><span class="pre">OSError</span></code> subclass. Other filesystem errors keep their usual
 Python exception types. Passing <code class="docutils literal notranslate"><span class="pre">condition=</span></code> to open handles is unsupported.</p>
+<p>For the standard fsspec interface, <code class="docutils literal notranslate"><span class="pre">pipe_file(path,</span> <span class="pre">data,</span> <span class="pre">mode=&quot;create&quot;)</span></code> publishes
+only if the path is absent and raises <code class="docutils literal notranslate"><span class="pre">FileExistsError</span></code> if it exists. The default
+<code class="docutils literal notranslate"><span class="pre">mode=&quot;overwrite&quot;</span></code> replaces the object. An explicit <code class="docutils literal notranslate"><span class="pre">condition=Missing()</span></code> with
+the default mode retains its typed <code class="docutils literal notranslate"><span class="pre">ConflictError</span></code>. Combining create mode with
+<code class="docutils literal notranslate"><span class="pre">Match</span></code> raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> before writing.</p>
 <p>See <a class="reference internal" href="rust.html"><span class="std std-doc">Rust object I/O</span></a> for capability flags,
 range consistency and local exclusive-creation semantics.</p>
 <section id="operation-errors">
@@ -2535,12 +2540,6 @@ blocks are allowed to be. Disallows further writing to this file.</p>
     <a href="#fsspec_rs.LocalFileSystem.du">LocalFileSystem.du()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
-    <a href="#fsspec_rs.LocalFileSystem.read_text">LocalFileSystem.read_text()</a>
-  </li>
-  <li class="fd-toc-item" data-depth="3">
-    <a href="#fsspec_rs.LocalFileSystem.write_text">LocalFileSystem.write_text()</a>
-  </li>
-  <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.LocalFileSystem.get_file">LocalFileSystem.get_file()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
@@ -2592,6 +2591,9 @@ blocks are allowed to be. Disallows further writing to this file.</p>
     <a href="#fsspec_rs.LocalFileSystem.read_bytes">LocalFileSystem.read_bytes()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
+    <a href="#fsspec_rs.LocalFileSystem.read_text">LocalFileSystem.read_text()</a>
+  </li>
+  <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.LocalFileSystem.rename">LocalFileSystem.rename()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
@@ -2605,6 +2607,9 @@ blocks are allowed to be. Disallows further writing to this file.</p>
   </li>
   <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.LocalFileSystem.write_bytes">LocalFileSystem.write_bytes()</a>
+  </li>
+  <li class="fd-toc-item" data-depth="3">
+    <a href="#fsspec_rs.LocalFileSystem.write_text">LocalFileSystem.write_text()</a>
   </li>
   <li class="fd-toc-item" data-depth="2">
     <a href="#fsspec_rs.S3FileSystem">S3FileSystem</a>
@@ -2682,9 +2687,6 @@ blocks are allowed to be. Disallows further writing to this file.</p>
     <a href="#fsspec_rs.S3FileSystem.find">S3FileSystem.find()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
-    <a href="#fsspec_rs.S3FileSystem.read_text">S3FileSystem.read_text()</a>
-  </li>
-  <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.S3FileSystem.cat">S3FileSystem.cat()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
@@ -2743,6 +2745,9 @@ blocks are allowed to be. Disallows further writing to this file.</p>
   </li>
   <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.S3FileSystem.read_bytes">S3FileSystem.read_bytes()</a>
+  </li>
+  <li class="fd-toc-item" data-depth="3">
+    <a href="#fsspec_rs.S3FileSystem.read_text">S3FileSystem.read_text()</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.S3FileSystem.rename">S3FileSystem.rename()</a>
