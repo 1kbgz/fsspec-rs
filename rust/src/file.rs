@@ -26,3 +26,18 @@ pub trait FsFile: Read + Write + Seek + crate::platform::MaybeSend {
         Ok(())
     }
 }
+
+/// Publish a completed write. Discard staged bytes on error before dropping the handle.
+pub(crate) fn write_and_commit(
+    file: &mut dyn FsFile,
+    write: impl FnOnce(&mut dyn FsFile) -> std::io::Result<()>,
+) -> FsResult<()> {
+    let result = write(file)
+        .and_then(|()| file.flush())
+        .map_err(crate::FsError::from)
+        .and_then(|()| file.commit());
+    if result.is_err() {
+        let _ = file.discard();
+    }
+    result
+}

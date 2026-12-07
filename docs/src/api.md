@@ -146,6 +146,12 @@ unsupported conditions raise `NotImplementedError`. Conflicts raise
 `ConflictError`, an `OSError` subclass. Other filesystem errors keep their usual
 Python exception types. Passing `condition=` to open handles is unsupported.
 
+For the standard fsspec interface, `pipe_file(path, data, mode="create")` publishes
+only if the path is absent and raises `FileExistsError` if it exists. The default
+`mode="overwrite"` replaces the object. An explicit `condition=Missing()` with
+the default mode retains its typed `ConflictError`. Combining create mode with
+`Match` raises `ValueError` before writing.
+
 See [Rust object I/O](rust.md) for capability flags,
 range consistency and local exclusive-creation semantics.
 

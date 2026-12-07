@@ -92,11 +92,8 @@ pub fn cat_file_default<F: FileSystem + ?Sized>(
 /// Writes `data` through [`FileSystem::open`] and commits, so write errors are
 /// returned rather than lost in `Drop`. The default [`FileSystem::pipe_file`].
 pub fn pipe_file_default<F: FileSystem + ?Sized>(fs: &F, path: &str, data: &[u8]) -> FsResult<()> {
-    use std::io::Write;
     let mut f = fs.open(path, OpenMode::Write, None)?;
-    f.write_all(data)?;
-    f.flush()?;
-    f.commit()
+    crate::file::write_and_commit(f.as_mut(), |file| file.write_all(data))
 }
 
 /// The default [`FileSystem::read`]: unconditional bytes without a validator.
@@ -686,19 +683,11 @@ pub trait FileSystem {
 
     /// Upload a local file to a remote path.
     fn put_file(&self, local: &str, remote: &str) -> FsResult<()> {
-        use std::io::{Read, Write};
         let mut src = std::fs::File::open(local)?;
         let mut dst = self.open(remote, OpenMode::Write, None)?;
-        let mut buf = vec![0u8; 128 * 1024];
-        loop {
-            let n = src.read(&mut buf)?;
-            if n == 0 {
-                break;
-            }
-            dst.write_all(&buf[..n])?;
-        }
-        dst.flush()?;
-        dst.commit()
+        crate::file::write_and_commit(dst.as_mut(), |file| {
+            std::io::copy(&mut src, file).map(|_| ())
+        })
     }
 }
 

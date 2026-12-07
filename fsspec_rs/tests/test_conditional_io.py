@@ -250,3 +250,37 @@ def test_unsupported_write_helpers_preserve_existing_bytes(fs_class, tmp_path):
     with pytest.raises(NotImplementedError, match="condition"):
         fs.touch(path, truncate=True, condition=Match(Validator("scope", "version")))
     assert fs.read(path).data == b"original"
+
+
+@pytest.mark.parametrize("backend", [LocalFileSystem, MemoryFileSystem])
+def test_fsspec_create_mode_and_positional_conditions(backend, tmp_path):
+    fs = backend()
+    path = str(tmp_path / "create")
+    fs.pipe_file(path, b"first", "create")
+    with pytest.raises(FileExistsError):
+        fs.pipe_file(path, b"second", mode="create")
+    with pytest.raises(ConflictError):
+        fs.pipe_file(path, b"third", Missing())
+    with pytest.raises(ValueError, match="create mode"):
+        fs.pipe_file(path, b"fourth", "create", condition=Match(Validator("scope", "version")))
+    assert fs.cat_file(path) == b"first"
+    fs.pipe_file(path, b"last", "overwrite")
+    assert fs.cat_file(path) == b"last"
+
+
+@pytest.mark.parametrize("backend", [LocalFileSystem, MemoryFileSystem])
+def test_text_helpers_apply_encoding_errors_and_newlines(backend, tmp_path):
+    fs = backend()
+    path = str(tmp_path / "text")
+    fs.write_text(path, "é\nπ", encoding="latin-1", errors="replace", newline="\r\n")
+    assert fs.cat_file(path) == b"\xe9\r\n?"
+    assert fs.read_text(path, encoding="latin-1") == "é\n?"
+    assert fs.read_text(path, encoding="ascii", errors="replace", newline="") == "�\r\n?"
+
+
+def test_s3_fsspec_create_mode_uses_conditional_put(s3_endpoint):
+    fs = S3FileSystem(bucket="test", region="us-east-1", anon=True, endpoint_url=s3_endpoint)
+    fs.pipe_file("key", b"first", "create")
+    with pytest.raises(FileExistsError):
+        fs.pipe_file("key", b"later", mode="create")
+    assert fs.cat_file("key") == b"first"
