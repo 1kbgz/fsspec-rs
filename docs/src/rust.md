@@ -250,6 +250,12 @@ and append handles; Drop never publishes S3 content. Foreign handles reached
 through the C ABI also discard on Drop. Direct local append writes remain
 immediate, and generic `BufferedFile` retains its configured autocommit behavior.
 
+Exclusive S3 writers spool to local disk above 64 KiB. During commit they upload
+one part at a time with a minimum part size of 5 MiB. Set
+`S3ClientOptions::conditional_multipart` to `Some(true)` for a custom endpoint
+that enforces create-if-absent on multipart completion. The C registry accepts
+the string option `conditional_multipart=true`.
+
 ## Metadata and open options
 
 `FileInfo` is the common metadata value. It stores:
@@ -358,11 +364,12 @@ are not imported; custom endpoints require `endpoint_url`.
 `S3Fs::with_client_options(config, S3ClientOptions)` accepts transport overrides;
 `S3Fs::new(config)` retains defaults. `S3Config` fields are unchanged.
 
-| Field             | Rust type          | Default    | Meaning                                                                            |
-| ----------------- | ------------------ | ---------- | ---------------------------------------------------------------------------------- |
-| `connect_timeout` | `Option<Duration>` | 5 seconds  | Connection timeout.                                                                |
-| `request_timeout` | `Option<Duration>` | 30 seconds | Timeout for one HTTP request, including its body.                                  |
-| `max_retries`     | `Option<usize>`    | 10         | Additional attempts for the general client, including reads and legacy operations. |
+| Field                   | Rust type          | Default            | Meaning                                                                            |
+| ----------------------- | ------------------ | ------------------ | ---------------------------------------------------------------------------------- |
+| `connect_timeout`       | `Option<Duration>` | 5 seconds          | Connection timeout.                                                                |
+| `request_timeout`       | `Option<Duration>` | 30 seconds         | Timeout for one HTTP request, including its body.                                  |
+| `max_retries`           | `Option<usize>`    | 10                 | Additional attempts for the general client, including reads and legacy operations. |
+| `conditional_multipart` | `Option<bool>`     | Endpoint-dependent | Enable create-only multipart completion. Custom endpoints default to disabled.     |
 
 Omitted values use `object_store` defaults. Durations must be positive. Retries
 retain the backend's existing backoff and retry-time budget; request timeout is

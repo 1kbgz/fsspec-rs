@@ -7,24 +7,43 @@ use object_store::client::{
 use object_store::ClientOptions;
 
 #[derive(Debug)]
-pub(crate) struct Connector;
+pub(crate) struct Connector {
+    pub(crate) exclusive_completions: bool,
+}
 
 impl HttpConnector for Connector {
     fn connect(&self, options: &ClientOptions) -> object_store::Result<HttpClient> {
-        Ok(HttpClient::new(Service(
-            ReqwestConnector::default().connect(options)?,
-        )))
+        Ok(HttpClient::new(Service {
+            inner: ReqwestConnector::default().connect(options)?,
+            exclusive_completions: self.exclusive_completions,
+        }))
     }
 }
 
 #[derive(Debug)]
-struct Service(HttpClient);
+struct Service {
+    inner: HttpClient,
+    exclusive_completions: bool,
+}
 
 #[async_trait::async_trait]
 impl HttpService for Service {
-    async fn call(&self, request: HttpRequest) -> Result<HttpResponse, HttpError> {
+    async fn call(&self, mut request: HttpRequest) -> Result<HttpResponse, HttpError> {
         let read = matches!(request.method().as_str(), "GET" | "HEAD");
-        let response = self.0.execute(request).await?;
+        // object_store 0.14 exposes conditional completion only for server-side copies.
+        // Its S3 client adds this header after signing, as we do on the exclusive writer client.
+        if self.exclusive_completions
+            && request.method() == "POST"
+            && request
+                .uri()
+                .query()
+                .is_some_and(|q| q.split('&').any(|p| p.starts_with("uploadId=")))
+        {
+            request
+                .headers_mut()
+                .insert("if-none-match", "*".parse().unwrap());
+        }
+        let response = self.inner.execute(request).await?;
         // object_store keeps HTTP status errors in a private type. Preserve
         // transient read failures as public HttpErrors before that conversion.
         if read {

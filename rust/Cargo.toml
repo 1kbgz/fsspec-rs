@@ -30,9 +30,10 @@ git = ["dep:git2"]
 async = ["dep:tokio"]
 object-store = ["async", "dep:object_store", "dep:futures-util", "dep:async-trait"]
 # S3Fs and the `s3` registry protocol.
-s3 = ["object-store", "object_store/aws"]
+s3 = ["object-store", "object_store/aws", "dep:tempfile"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tempfile = { version = "3", optional = true }
 git2 = { version = "0.21", optional = true, default-features = false, features = ["vendored-libgit2"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]

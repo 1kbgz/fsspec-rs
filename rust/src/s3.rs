@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
-use std::io::{Cursor, Read, Seek, SeekFrom, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
@@ -17,6 +17,8 @@ use tokio::runtime::Runtime;
 use tokio::sync::Semaphore;
 
 mod async_reads;
+mod exclusive;
+use exclusive::ExclusiveFile;
 mod objects;
 pub use objects::S3ObjectReader;
 
@@ -221,6 +223,8 @@ pub struct S3ClientOptions {
     /// Retry count for the general client, including reads and legacy operations.
     /// Typed writes always use zero retries.
     pub max_retries: Option<usize>,
+    /// Custom endpoints must opt in after verifying conditional multipart completion.
+    pub conditional_multipart: Option<bool>,
 }
 
 impl S3Config {
@@ -284,7 +288,9 @@ fn s3_builder(
         .with_bucket_name(&cfg.bucket)
         .with_client_options(client)
         .with_retry(retry)
-        .with_http_connector(crate::s3_http::Connector);
+        .with_http_connector(crate::s3_http::Connector {
+            exclusive_completions: false,
+        });
 
     if let Some(ref region) = cfg.region {
         builder = builder.with_region(region);
@@ -332,6 +338,7 @@ fn s3_builder(
 pub struct S3Fs {
     store: Arc<dyn ObjectStore>,
     write_store: Arc<dyn ObjectStore>,
+    conditional_multipart: bool,
     rt: Arc<Runtime>,
     pub bucket: String,
     endpoint: String,
@@ -348,12 +355,18 @@ impl S3Fs {
     /// Build with explicit transport options. Environment defaults are captured
     /// at construction; existing clients do not reload them.
     pub fn with_client_options(cfg: S3Config, options: S3ClientOptions) -> FsResult<Self> {
+        let conditional_multipart = options
+            .conditional_multipart
+            .unwrap_or(cfg.endpoint_url.is_none());
         let (cfg, builder, endpoint) = s3_builder(cfg, options)?;
 
         // Retrying a PUT can hide a lost success response behind a later 412.
         // Keep retries for reads; resolve uncertain typed writes ourselves.
         let write_store = builder
             .clone()
+            .with_http_connector(crate::s3_http::Connector {
+                exclusive_completions: true,
+            })
             .with_retry(object_store::RetryConfig {
                 max_retries: 0,
                 ..Default::default()
@@ -370,6 +383,7 @@ impl S3Fs {
         Ok(Self {
             store: Arc::new(store),
             write_store: Arc::new(write_store),
+            conditional_multipart,
             rt: Arc::new(rt),
             bucket: cfg.bucket,
             range_permits: endpoint_range_permits(&endpoint),
@@ -384,6 +398,7 @@ impl S3Fs {
         let endpoint = format!("memory://{:p}", Arc::as_ptr(&store));
         Ok(Self {
             write_store: store.clone(),
+            conditional_multipart: false,
             store,
             rt: Arc::new(rt),
             bucket: bucket.into(),
@@ -525,23 +540,17 @@ impl S3Fs {
         expected: &[u8],
         cause: &object_store::Error,
     ) -> Result<WriteResult, OperationError> {
-        use futures_util::TryStreamExt;
         use sha2::{Digest, Sha256};
-        let resolved = self.rt.block_on(async {
-            let result = self.store.get(path).await?;
-            let validator = self.validator(path, result.meta.e_tag.clone());
-            if result.meta.size != expected.len() as u64 {
-                return Ok((false, validator));
-            }
-            let mut digest = Sha256::new();
-            let mut stream = result.into_stream();
-            while let Some(bytes) = stream.try_next().await? {
-                digest.update(&bytes);
-            }
-            Ok::<_, object_store::Error>((digest.finalize() == Sha256::digest(expected), validator))
-        });
+        let resolved = self.rt.block_on(verify_create(
+            self.store.as_ref(),
+            path,
+            expected.len() as u64,
+            Sha256::digest(expected).into(),
+        ));
         match resolved {
-            Ok((true, validator)) => Ok(WriteResult { validator }),
+            Ok((true, etag)) => Ok(WriteResult {
+                validator: self.validator(path, etag),
+            }),
             Ok((false, _)) => Err(OperationError::Conflict(format!(
                 "{path}: existing object differs from uncertain create"
             ))),
@@ -612,6 +621,27 @@ impl S3Fs {
         put_object(&self.rt, self.store.as_ref(), &obj_path, payload, false)?;
         Ok(())
     }
+}
+
+async fn verify_create(
+    store: &dyn ObjectStore,
+    path: &ObjectPath,
+    size: u64,
+    expected: [u8; 32],
+) -> object_store::Result<(bool, Option<String>)> {
+    use futures_util::TryStreamExt;
+    use sha2::{Digest, Sha256};
+    let result = store.get(path).await?;
+    let etag = result.meta.e_tag.clone();
+    if result.meta.size != size {
+        return Ok((false, etag));
+    }
+    let mut digest = Sha256::new();
+    let mut stream = result.into_stream();
+    while let Some(bytes) = stream.try_next().await? {
+        digest.update(bytes);
+    }
+    Ok((<[u8; 32]>::from(digest.finalize()) == expected, etag))
 }
 
 fn put_object<S>(
@@ -1038,10 +1068,12 @@ impl FileSystem for S3Fs {
             }
             OpenMode::Write | OpenMode::Exclusive => {
                 if mode == OpenMode::Exclusive {
-                    return Ok(Box::new(S3File::new_exclusive(
+                    return Ok(Box::new(ExclusiveFile::new(
                         key,
-                        Arc::clone(&self.store),
-                        Arc::clone(&self.rt),
+                        self.write_store.clone(),
+                        self.rt.clone(),
+                        opts.block_size,
+                        self.conditional_multipart,
                     )));
                 }
 
@@ -1085,204 +1117,14 @@ impl FileSystem for S3Fs {
 // S3File
 // ---------------------------------------------------------------------------
 
-/// A write-mode file-like object for S3.
-pub struct S3File {
-    inner: S3FileInner,
-}
-
-enum S3FileInner {
-    Buffered(Box<S3BufferedWriteFile>),
-    Streaming(Box<S3StreamingWriteFile>),
-}
-
-impl S3File {
-    fn new_exclusive(key: String, store: Arc<dyn ObjectStore>, rt: Arc<Runtime>) -> Self {
-        Self {
-            inner: S3FileInner::Buffered(Box::new(S3BufferedWriteFile::new(key, store, rt))),
-        }
-    }
-
-    fn new_write(
-        key: String,
-        store: Arc<dyn ObjectStore>,
-        rt: Arc<Runtime>,
-        block_size: usize,
-    ) -> Self {
-        Self {
-            inner: S3FileInner::Streaming(Box::new(S3StreamingWriteFile::new_write(
-                key, store, rt, block_size,
-            ))),
-        }
-    }
-
-    fn new_append(
-        key: String,
-        store: Arc<dyn ObjectStore>,
-        rt: Arc<Runtime>,
-        block_size: usize,
-        existing_size: u64,
-    ) -> Self {
-        Self {
-            inner: S3FileInner::Streaming(Box::new(S3StreamingWriteFile::new_append(
-                key,
-                store,
-                rt,
-                block_size,
-                existing_size,
-            ))),
-        }
-    }
-}
-
-impl Read for S3File {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        match &mut self.inner {
-            S3FileInner::Buffered(file) => file.read(buf),
-            S3FileInner::Streaming(file) => file.read(buf),
-        }
-    }
-}
-
-impl Write for S3File {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        match &mut self.inner {
-            S3FileInner::Buffered(file) => file.write(buf),
-            S3FileInner::Streaming(file) => file.write(buf),
-        }
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        match &mut self.inner {
-            S3FileInner::Buffered(file) => file.flush(),
-            S3FileInner::Streaming(file) => file.flush(),
-        }
-    }
-}
-
-impl Seek for S3File {
-    fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
-        match &mut self.inner {
-            S3FileInner::Buffered(file) => file.seek(pos),
-            S3FileInner::Streaming(file) => file.seek(pos),
-        }
-    }
-}
-
-impl FsFile for S3File {
-    fn info(&self) -> FsResult<FileInfo> {
-        match &self.inner {
-            S3FileInner::Buffered(file) => file.info(),
-            S3FileInner::Streaming(file) => file.info(),
-        }
-    }
-
-    fn size(&self) -> FsResult<Option<u64>> {
-        match &self.inner {
-            S3FileInner::Buffered(file) => file.size(),
-            S3FileInner::Streaming(file) => file.size(),
-        }
-    }
-
-    fn commit(&mut self) -> FsResult<()> {
-        match &mut self.inner {
-            S3FileInner::Buffered(file) => file.commit(),
-            S3FileInner::Streaming(file) => file.commit(),
-        }
-    }
-
-    fn discard(&mut self) -> FsResult<()> {
-        match &mut self.inner {
-            S3FileInner::Buffered(file) => file.discard(),
-            S3FileInner::Streaming(file) => file.discard(),
-        }
-    }
-}
-
-struct S3BufferedWriteFile {
-    key: String,
-    cursor: Cursor<Vec<u8>>,
-    store: Arc<dyn ObjectStore>,
-    rt: Arc<Runtime>,
-    committed: bool,
-    discarded: bool,
-}
-
-impl S3BufferedWriteFile {
-    fn new(key: String, store: Arc<dyn ObjectStore>, rt: Arc<Runtime>) -> Self {
-        Self {
-            key,
-            cursor: Cursor::new(Vec::new()),
-            store,
-            rt,
-            committed: false,
-            discarded: false,
-        }
-    }
-
-    fn upload(&mut self) -> FsResult<()> {
-        let data = self.cursor.get_ref().clone();
-        let payload = PutPayload::from(Bytes::from(data));
-        let obj_path = to_object_path(&self.key);
-
-        put_object(&self.rt, self.store.as_ref(), &obj_path, payload, true)
-    }
-}
-
-impl Read for S3BufferedWriteFile {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        self.cursor.read(buf)
-    }
-}
-
-impl Write for S3BufferedWriteFile {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.cursor.write(buf)
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        self.cursor.flush()
-    }
-}
-
-impl Seek for S3BufferedWriteFile {
-    fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
-        self.cursor.seek(pos)
-    }
-}
-
-impl FsFile for S3BufferedWriteFile {
-    fn info(&self) -> FsResult<FileInfo> {
-        Ok(FileInfo::file(
-            self.key.clone(),
-            self.cursor.get_ref().len() as u64,
-        ))
-    }
-
-    fn size(&self) -> FsResult<Option<u64>> {
-        Ok(Some(self.cursor.get_ref().len() as u64))
-    }
-
-    fn commit(&mut self) -> FsResult<()> {
-        if !self.committed && !self.discarded {
-            self.upload()?;
-            self.committed = true;
-        }
-        Ok(())
-    }
-
-    fn discard(&mut self) -> FsResult<()> {
-        self.discarded = true;
-        Ok(())
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum S3StreamingWriteMode {
     Write,
     Append,
 }
 
-struct S3StreamingWriteFile {
+/// A streaming write or append handle for S3.
+pub struct S3File {
     key: String,
     store: Arc<dyn ObjectStore>,
     rt: Arc<Runtime>,
@@ -1299,7 +1141,7 @@ struct S3StreamingWriteFile {
     discarded: bool,
 }
 
-impl S3StreamingWriteFile {
+impl S3File {
     fn new_write(
         key: String,
         store: Arc<dyn ObjectStore>,
@@ -1445,7 +1287,7 @@ impl S3StreamingWriteFile {
     }
 }
 
-impl Read for S3StreamingWriteFile {
+impl Read for S3File {
     fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
         Err(std::io::Error::new(
             std::io::ErrorKind::PermissionDenied,
@@ -1454,7 +1296,7 @@ impl Read for S3StreamingWriteFile {
     }
 }
 
-impl Write for S3StreamingWriteFile {
+impl Write for S3File {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         if buf.is_empty() {
             return Ok(0);
@@ -1480,7 +1322,7 @@ impl Write for S3StreamingWriteFile {
     }
 }
 
-impl Seek for S3StreamingWriteFile {
+impl Seek for S3File {
     fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
         let next = match pos {
             SeekFrom::Start(pos) => pos,
@@ -1507,7 +1349,7 @@ impl Seek for S3StreamingWriteFile {
     }
 }
 
-impl FsFile for S3StreamingWriteFile {
+impl FsFile for S3File {
     fn info(&self) -> FsResult<FileInfo> {
         Ok(FileInfo::file(self.key.clone(), self.size))
     }
@@ -1559,7 +1401,7 @@ impl FsFile for S3StreamingWriteFile {
     }
 }
 
-impl Drop for S3StreamingWriteFile {
+impl Drop for S3File {
     fn drop(&mut self) {
         if self.committed || self.discarded {
             return;
@@ -2146,7 +1988,9 @@ mod tests {
                     .with_endpoint(endpoint)
                     .with_allow_http(true)
                     .with_skip_signature(true)
-                    .with_http_connector(crate::s3_http::Connector)
+                    .with_http_connector(crate::s3_http::Connector {
+                        exclusive_completions: false,
+                    })
                     .with_retry(object_store::RetryConfig {
                         max_retries: 0,
                         ..Default::default()

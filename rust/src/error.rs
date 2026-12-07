@@ -81,16 +81,24 @@ impl FsError {
             Self::InvalidArgument(_) => ErrorKind::Invalid,
             Self::NotSupported(_) => ErrorKind::NotSupported,
             Self::Other(_) => ErrorKind::Other,
-            Self::IoError(error) => match error.kind() {
-                io::ErrorKind::TimedOut => ErrorKind::Timeout,
-                io::ErrorKind::InvalidData => ErrorKind::Corrupt,
-                io::ErrorKind::ConnectionRefused
-                | io::ErrorKind::ConnectionReset
-                | io::ErrorKind::ConnectionAborted
-                | io::ErrorKind::NotConnected
-                | io::ErrorKind::BrokenPipe => ErrorKind::Unavailable,
-                _ => ErrorKind::Io,
-            },
+            Self::IoError(error) => {
+                if let Some(operation) = error
+                    .get_ref()
+                    .and_then(|e| e.downcast_ref::<OperationError>())
+                {
+                    return operation.kind();
+                }
+                match error.kind() {
+                    io::ErrorKind::TimedOut => ErrorKind::Timeout,
+                    io::ErrorKind::InvalidData => ErrorKind::Corrupt,
+                    io::ErrorKind::ConnectionRefused
+                    | io::ErrorKind::ConnectionReset
+                    | io::ErrorKind::ConnectionAborted
+                    | io::ErrorKind::NotConnected
+                    | io::ErrorKind::BrokenPipe => ErrorKind::Unavailable,
+                    _ => ErrorKind::Io,
+                }
+            }
         }
     }
 }

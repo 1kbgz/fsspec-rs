@@ -371,7 +371,7 @@ fn memory_filesystem(_path: &str, options: &FsOptions) -> FsResult<SharedFileSys
 
 /// Builds one [`S3Fs`] per bucket from the same option names as the Python `S3Fs`:
 /// `key`, `secret`, `token`, `endpoint_url`, `region`, and `anon`, plus
-/// `virtual_hosted_style_request`, `connect_timeout`, `request_timeout`, and `max_retries`.
+/// `virtual_hosted_style_request`, `connect_timeout`, `request_timeout`, `max_retries`, and `conditional_multipart`.
 #[cfg(feature = "s3")]
 struct S3Factory;
 
@@ -443,6 +443,7 @@ pub(crate) fn s3_options(
         match key.as_str() {
             "connect_timeout" => client.connect_timeout = Some(parse_timeout(key, value)?),
             "request_timeout" => client.request_timeout = Some(parse_timeout(key, value)?),
+            "conditional_multipart" => client.conditional_multipart = Some(parse_bool(key, value)?),
             "max_retries" => {
                 client.max_retries = Some(value.parse().map_err(|_| {
                     FsError::InvalidArgument("max_retries must be a nonnegative integer".into())
