@@ -24,12 +24,16 @@ url = "2"
 percent-encoding = "2"
 
 [features]
-default = ["s3"]
+default = ["s3", "git"]
+git = ["dep:git2"]
 # Runtime-backed object adapters; disabling all default features preserves the wasm build.
 async = ["dep:tokio"]
 object-store = ["async", "dep:object_store", "dep:futures-util", "dep:async-trait"]
 # S3Fs and the `s3` registry protocol.
 s3 = ["object-store", "object_store/aws"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+git2 = { version = "0.21", optional = true, default-features = false, features = ["vendored-libgit2"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tempfile = "3"

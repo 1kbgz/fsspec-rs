@@ -39,10 +39,12 @@ from fsspec_rs.fsspec_rs import (
 )
 
 # Re-export Python wrappers
+from fsspec_rs.git import GitFileSystem
 from fsspec_rs.local import LocalFile, LocalFileSystem
 from fsspec_rs.memory import MemoryFile, MemoryFileSystem
 from fsspec_rs.s3 import S3File, S3FileSystem
 
+_register("git-rs", GitFileSystem)
 _register("file-rs", LocalFileSystem)
 _register("local-rs", LocalFileSystem)
 _register("memory-rs", MemoryFileSystem)
