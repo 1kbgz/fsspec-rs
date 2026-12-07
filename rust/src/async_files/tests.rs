@@ -124,7 +124,10 @@ async fn cancellation_keeps_admission_and_bytes_until_cleanup_and_requires_seek(
         .take()
         .unwrap()
         .complete(Ok(Value::Bytes(vec![])));
-    until(|| context.0 .0.state.lock().unwrap().active == 0).await;
+    tokio::time::timeout(Duration::from_secs(3), operation.drain())
+        .await
+        .unwrap();
+    assert_eq!(context.0 .0.state.lock().unwrap().active, 0);
     assert_eq!(context.0 .0.state.lock().unwrap().bytes, 0);
     assert_eq!(file.read(1, None).err().unwrap().kind(), ErrorKind::Invalid);
     finish(file.seek(SeekFrom::Start(0), None).unwrap())
