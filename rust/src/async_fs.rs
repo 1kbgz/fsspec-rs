@@ -234,11 +234,8 @@ pub trait AsyncFileSystem: MaybeSend + MaybeSync {
 
     /// Write bytes directly to a file.
     async fn pipe_file(&self, path: &str, data: &[u8]) -> FsResult<()> {
-        use std::io::Write;
         let mut f = self.open(path, OpenMode::Write, None).await?;
-        f.write_all(data)?;
-        f.flush()?;
-        Ok(())
+        crate::file::write_and_commit(f.as_mut(), |file| file.write_all(data))
     }
 
     /// Read the first `size` bytes of a file.
@@ -494,18 +491,10 @@ pub trait AsyncFileSystem: MaybeSend + MaybeSync {
 
     /// Upload a local file to a remote path.
     async fn put_file(&self, local: &str, remote: &str) -> FsResult<()> {
-        use std::io::{Read, Write};
         let mut src = std::fs::File::open(local)?;
         let mut dst = self.open(remote, OpenMode::Write, None).await?;
-        let mut buf = vec![0u8; 128 * 1024];
-        loop {
-            let n = src.read(&mut buf)?;
-            if n == 0 {
-                break;
-            }
-            dst.write_all(&buf[..n])?;
-        }
-        dst.flush()?;
-        Ok(())
+        crate::file::write_and_commit(dst.as_mut(), |file| {
+            std::io::copy(&mut src, file).map(|_| ())
+        })
     }
 }

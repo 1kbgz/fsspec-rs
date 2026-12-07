@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from fsspec.config import conf
 from fsspec.spec import AbstractBufferedFile
 
-from fsspec_rs._conditions import reject_unsupported_conditions
+from fsspec_rs._conditions import pipe_file as _pipe_file, reject_unsupported_conditions
 from fsspec_rs._files import FileSystem
 from fsspec_rs._ranges import cat_ranges as _cat_ranges
 from fsspec_rs.fsspec_rs import IoCapabilities, Match, Missing, RangeReadResult, ReadResult, RustS3Fs, WriteResult
@@ -201,11 +201,8 @@ class S3FileSystem(FileSystem):
             return self.read(path, start=start, end=end, condition=condition).data
         return bytes(self._rust.cat_file(path, start=start, end=end))
 
-    def pipe_file(self, path: str, value: bytes, condition: Match | Missing | None = None, **kwargs):
-        if condition is not None:
-            self.write(path, value, condition=condition)
-            return None
-        return self._rust.pipe_file(path, value)
+    def pipe_file(self, path: str, value: bytes, mode="overwrite", *, condition: Match | Missing | None = None, **kwargs):
+        return _pipe_file(self._rust, path, value, mode, condition)
 
     def head(self, path: str, size: int = 1024) -> bytes:
         return bytes(self._rust.head(path, size))
@@ -219,9 +216,6 @@ class S3FileSystem(FileSystem):
 
     def find(self, path: str, maxdepth=None, withdirs: bool = False, **kwargs):
         return self._rust.find(path, max_depth=maxdepth, with_dirs=withdirs)
-
-    def read_text(self, path: str, encoding=None, errors=None, newline=None, **kwargs) -> str:
-        return self._rust.read_text(path)
 
     def __repr__(self) -> str:
         return f"S3FileSystem(bucket='{self.bucket}')"

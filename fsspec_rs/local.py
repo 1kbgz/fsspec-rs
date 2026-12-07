@@ -5,7 +5,7 @@ from collections.abc import Sequence
 
 from fsspec.spec import AbstractBufferedFile
 
-from fsspec_rs._conditions import reject_unsupported_conditions
+from fsspec_rs._conditions import pipe_file as _pipe_file, reject_unsupported_conditions
 from fsspec_rs._files import FileSystem
 from fsspec_rs._ranges import cat_ranges as _cat_ranges
 from fsspec_rs.fsspec_rs import IoCapabilities, Match, Missing, RangeReadResult, ReadResult, RustLocalFs, WriteResult
@@ -160,11 +160,8 @@ class LocalFileSystem(FileSystem):
             return self.read(path, start=start, end=end, condition=condition).data
         return bytes(self._rust.cat_file(self._strip_protocol(path), start=start, end=end))
 
-    def pipe_file(self, path: str, value: bytes, condition: Match | Missing | None = None, **kwargs):
-        if condition is not None:
-            self.write(path, value, condition=condition)
-            return None
-        return self._rust.pipe_file(self._strip_protocol(path), value)
+    def pipe_file(self, path: str, value: bytes, mode="overwrite", *, condition: Match | Missing | None = None, **kwargs):
+        return _pipe_file(self._rust, self._strip_protocol(path), value, mode, condition)
 
     def head(self, path: str, size: int = 1024) -> bytes:
         return bytes(self._rust.head(self._strip_protocol(path), size))
@@ -186,12 +183,6 @@ class LocalFileSystem(FileSystem):
     def du(self, path: str, total: bool = True, maxdepth=None, **kwargs):
         result = self._rust.du(self._strip_protocol(path), total=total)
         return result if total else {_posix(name): size for name, size in result.items()}
-
-    def read_text(self, path: str, encoding=None, errors=None, newline=None, **kwargs) -> str:
-        return self._rust.read_text(self._strip_protocol(path))
-
-    def write_text(self, path: str, value: str, encoding=None, errors=None, newline=None, **kwargs):
-        return self._rust.write_text(self._strip_protocol(path), value)
 
     def get_file(self, rpath: str, lpath: str, **kwargs):
         return self._rust.get_file(self._strip_protocol(rpath), lpath)
