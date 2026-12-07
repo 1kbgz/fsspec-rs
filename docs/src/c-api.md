@@ -278,6 +278,10 @@ Range ordering, consistency and request limits follow the
 | `fsspec_file_commit(file)`, `fsspec_file_discard(file)` | Commits or discards a transactional write.                                                                                                       |
 | `fsspec_file_close(file)`                               | Flushes, commits, and frees the handle. After commit or discard, it only frees. Failures discard pending writes before freeing. Null is ignored. |
 
+For a file commit that can conflict, such as a write to a Git branch, call
+`fsspec_file_commit_ex`. It returns an `fsspec_operation_status` with the
+error kind. After a failed commit, discard the handle before closing it.
+
 ## Async operations and dispatch
 
 The [async I/O contract](async-io.md) documents operation/producer handles, managed

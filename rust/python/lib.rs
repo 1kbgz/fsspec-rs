@@ -42,6 +42,7 @@ fn fsspec_rs(py: Python, m: &Bound<PyModule>) -> PyResult<()> {
     m.add_class::<PyFileInfo>()?;
 
     m.add_class::<git::RustGitFs>()?;
+    m.add_class::<git::RustGitFile>()?;
 
     // Local filesystem
     m.add_class::<RustLocalFs>()?;

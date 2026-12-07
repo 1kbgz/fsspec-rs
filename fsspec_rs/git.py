@@ -3,25 +3,32 @@
 import io
 import os
 
-from fsspec.spec import AbstractFileSystem
-
+from fsspec_rs._conditions import pipe_file as _pipe_file, reject_unsupported_conditions
+from fsspec_rs._files import FileSystem
+from fsspec_rs._ranges import cat_ranges as _cat_ranges
 from fsspec_rs.fsspec_rs import RustGitFs
 
 
-class GitFileSystem(AbstractFileSystem):
-    """Read a working or bare repository at HEAD, a branch, a tag, or a commit."""
+class _GitReader(io.BufferedReader):
+    discard = io.BufferedReader.close
+
+
+@reject_unsupported_conditions
+class GitFileSystem(FileSystem):
+    """Read committed Git files, or write one file per commit on a named bare branch."""
 
     protocol = "git-rs"
     root_marker = ""
     cachable = False  # A relative repository or the default repository depends on cwd.
 
-    def __init__(self, path=None, fo=None, ref=None, **kwargs):
+    def __init__(self, path=None, fo=None, ref=None, writable=False, **kwargs):
         if kwargs.get("target_protocol") not in (None, "file", "local"):
             raise ValueError("Git requires a local repository")
         super().__init__(**kwargs)
         self.path = os.path.abspath(fo or path or os.curdir)
         self.ref = ref or "HEAD"
-        self._rust = RustGitFs(self.path, self.ref)
+        self._rust = RustGitFs(self.path, self.ref, writable)
+        self._writable = writable
 
     @classmethod
     def _get_kwargs_from_urls(cls, path):
@@ -51,20 +58,40 @@ class GitFileSystem(AbstractFileSystem):
     def ukey(self, path, ref=None):
         return self.info(path, ref=ref)["hex"]
 
-    def cat_file(self, path, start=None, end=None, ref=None, **kwargs):
-        if "condition" in kwargs:
-            raise NotImplementedError("Git reads do not support conditions")
-        return self._backend(ref).cat_file(self._strip_protocol(path), start, end)
+    def read(self, path, start=None, end=None, condition=None, *, ref=None):
+        return self._backend(ref).read(self._strip_protocol(path), start, end, condition)
+
+    def read_ranges(self, path, ranges, *, ref=None, **options):
+        return self._backend(ref).read_ranges(self._strip_protocol(path), ranges, **options)
+
+    def cat_ranges(self, paths, starts, ends, max_gap=None, on_error="return", **options):
+        return _cat_ranges(self, paths, starts, ends, max_gap=max_gap, on_error=on_error, **options)
+
+    def io_capabilities(self):
+        return self._rust.io_capabilities()
+
+    def cat_file(self, path, start=None, end=None, ref=None, *, condition=None, **kwargs):
+        return self._backend(ref).cat_file(self._strip_protocol(path), start, end, condition)
+
+    def write(self, path, data, condition=None):
+        return self._rust.write(self._strip_protocol(path), data, condition)
+
+    def pipe_file(self, path, value, mode="overwrite", *, condition=None, **kwargs):
+        return _pipe_file(self._rust, self._strip_protocol(path), value, mode, condition)
 
     def _open(self, path, mode="rb", block_size=None, autocommit=True, cache_options=None, **kwargs):
-        if mode != "rb":
-            raise NotImplementedError("Git trees are read-only")
-        return io.BufferedReader(io.BytesIO(self.cat_file(path, **kwargs)))
+        if mode == "rb":
+            return _GitReader(io.BytesIO(self.cat_file(path, **kwargs)))
+        if not autocommit:
+            raise NotImplementedError("Git supports single-file commits")
+        return self._backend(kwargs.get("ref")).open_writer(self._strip_protocol(path), mode)
 
     def mkdir(self, path, create_parents=True, **kwargs):
         raise NotImplementedError("Git trees are read-only")
 
     def makedirs(self, path, exist_ok=False):
+        if self._writable and exist_ok:
+            return  # Git stores parent trees with the first file.
         raise NotImplementedError("Git trees are read-only")
 
     def rmdir(self, path):

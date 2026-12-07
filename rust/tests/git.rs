@@ -87,3 +87,157 @@ fn recognizes_windows_drive_prefixes_and_branch_paths() {
         (None, Some("refs/tags/v1"), "a/b")
     );
 }
+
+#[test]
+fn range_reads_use_scoped_blob_validators() {
+    use fsspec_rs::{ByteRange, Condition, ErrorKind, RangeReadOptions};
+    let temp = tempfile::tempdir().unwrap();
+    let repo = Repository::init_bare(temp.path()).unwrap();
+    let first = commit(&repo, b"abcdef", None);
+    let fs = GitFs::new(temp.path(), "HEAD").unwrap();
+    let validator = fs
+        .read("file", Default::default())
+        .unwrap()
+        .validator
+        .unwrap();
+    let options = RangeReadOptions {
+        condition: Some(Condition::Match(validator.clone())),
+        ..Default::default()
+    };
+    let ranges = [
+        ByteRange {
+            start: Some(-2),
+            end: None,
+        },
+        ByteRange {
+            start: None,
+            end: Some(2),
+        },
+    ];
+    let result = fs.read_ranges("file", &ranges, options.clone()).unwrap();
+    assert_eq!(result.data, [b"ef", b"ab"]);
+    assert_eq!(result.validator, Some(validator));
+    assert_eq!(
+        fs.read_ranges("link", &[], options.clone())
+            .unwrap_err()
+            .kind(),
+        ErrorKind::Invalid
+    );
+    commit(&repo, b"123456", Some(first));
+    assert_eq!(
+        fs.read_ranges("file", &[], options).unwrap_err().kind(),
+        ErrorKind::Conflict
+    );
+}
+
+#[test]
+fn bare_branch_commits_and_rejects_stale_writers() {
+    use fsspec_rs::ErrorKind;
+    let temp = tempfile::tempdir().unwrap();
+    let repo = Repository::init_bare(temp.path()).unwrap();
+    repo.set_head("refs/heads/main").unwrap();
+    let mut config = repo.config().unwrap();
+    config.set_str("user.name", "Test").unwrap();
+    config.set_str("user.email", "test@example.org").unwrap();
+    let open = || GitFs::writable(temp.path(), "main").unwrap();
+    let fs = open();
+    let mut first = fs.open("nested/new", OpenMode::Exclusive, None).unwrap();
+    let mut second = open()
+        .open("nested/new", OpenMode::Exclusive, None)
+        .unwrap();
+    first.write_all(b"first").unwrap();
+    first.flush().unwrap();
+    assert!(repo.head().is_err());
+    first.commit().unwrap();
+    let tip = repo.head().unwrap().target().unwrap();
+    first.commit().unwrap();
+    assert_eq!(repo.head().unwrap().target(), Some(tip));
+    assert_eq!(second.commit().unwrap_err().kind(), ErrorKind::Conflict);
+    assert_eq!(fs.cat_file("nested/new", None, None).unwrap(), b"first");
+    assert!(matches!(
+        fs.open("nested/new", OpenMode::Exclusive, None),
+        Err(FsError::AlreadyExists(_))
+    ));
+    for path in [
+        "",
+        "../outside",
+        ".git/config",
+        "nested//file",
+        "nested/new/child",
+    ] {
+        assert!(fs.open(path, OpenMode::Write, None).is_err(), "{path}");
+    }
+    let mut discard = fs.open("nested/new", OpenMode::Write, None).unwrap();
+    discard.write_all(b"unused").unwrap();
+    discard.discard().unwrap();
+    drop(fs.open("dropped", OpenMode::Write, None).unwrap());
+    assert_eq!(repo.head().unwrap().target(), Some(tip));
+    let executable = commit(&repo, b"old", Some(tip));
+    fs.pipe_file("file", b"new").unwrap();
+    assert_eq!(fs.info("file").unwrap().extra["mode"], "100755");
+    assert_eq!(
+        repo.head()
+            .unwrap()
+            .peel_to_commit()
+            .unwrap()
+            .parent_id(0)
+            .unwrap(),
+        executable
+    );
+    for path in ["submodule", "link"] {
+        assert!(matches!(
+            fs.open(path, OpenMode::Write, None),
+            Err(FsError::NotSupported(_))
+        ));
+    }
+    assert!(GitFs::writable(temp.path(), "HEAD").is_err());
+    assert!(GitFs::writable(temp.path(), "refs/tags/snap").is_err());
+}
+
+#[test]
+fn independent_branch_writers_publish_exactly_one_commit() {
+    use std::sync::{Arc, Barrier};
+    let temp = tempfile::tempdir().unwrap();
+    let repo = Repository::init_bare(temp.path()).unwrap();
+    repo.set_head("refs/heads/main").unwrap();
+    let mut config = repo.config().unwrap();
+    config.set_str("user.name", "Test").unwrap();
+    config.set_str("user.email", "test@example.org").unwrap();
+    let first = commit(&repo, b"base", None);
+    let barrier = Arc::new(Barrier::new(2));
+    let workers: Vec<_> = [b'a', b'b']
+        .into_iter()
+        .map(|byte| {
+            let fs = GitFs::writable(temp.path(), "main").unwrap();
+            let barrier = barrier.clone();
+            std::thread::spawn(move || {
+                let mut writer = fs.open("file", OpenMode::Write, None).unwrap();
+                writer.write_all(&[byte]).unwrap();
+                barrier.wait();
+                writer.commit().map(|()| byte).map_err(|e| e.kind())
+            })
+        })
+        .collect();
+    let (wins, failures): (Vec<_>, Vec<_>) = workers
+        .into_iter()
+        .map(|w| w.join().unwrap())
+        .partition(Result::is_ok);
+    assert_eq!(wins.len(), 1);
+    assert_eq!(failures, [Err(fsspec_rs::ErrorKind::Conflict)]);
+    assert_eq!(
+        repo.head()
+            .unwrap()
+            .peel_to_commit()
+            .unwrap()
+            .parent_id(0)
+            .unwrap(),
+        first
+    );
+    assert_eq!(
+        GitFs::new(temp.path(), "main")
+            .unwrap()
+            .cat_file("file", None, None)
+            .unwrap(),
+        [wins[0].unwrap()]
+    );
+}

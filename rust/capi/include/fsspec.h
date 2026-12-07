@@ -844,6 +844,11 @@ fsspec_status fsspec_file_get_info(struct fsspec_file *file, struct fsspec_file_
 fsspec_status fsspec_file_commit(struct fsspec_file *file);
 
 /**
+ * Commits a transactional write with a structured outcome, including branch conflicts.
+ */
+fsspec_operation_status fsspec_file_commit_ex(struct fsspec_file *file);
+
+/**
  * Discards a transactional write.
  */
 fsspec_status fsspec_file_discard(struct fsspec_file *file);

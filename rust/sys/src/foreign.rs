@@ -479,10 +479,14 @@ impl FsFile for ForeignFile {
     }
 
     fn commit(&mut self) -> FsResult<()> {
-        check(
-            unsafe { ffi::fsspec_file_commit(self.handle) },
-            "fsspec_file_commit",
+        crate::util::check_operation(
+            unsafe { ffi::fsspec_file_commit_ex(self.handle) },
+            "fsspec_file_commit_ex",
         )
+        .map_err(|e| match e {
+            fsspec_rs::OperationError::FileSystem(error) => error,
+            other => FsError::IoError(io::Error::other(other)),
+        })
     }
 
     fn discard(&mut self) -> FsResult<()> {

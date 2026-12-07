@@ -81,3 +81,41 @@ def test_read_only_errors_and_bare_repository(repository, tmp_path):
     with pytest.raises(NotImplementedError):
         fs.rm_file("dir/binary")
     assert fs.cat_file("dir/binary") == b"second"
+
+
+def test_pinned_ranges_and_single_file_commits(repository, tmp_path):
+    from fsspec_rs import ConflictError, Match, Missing
+
+    bare = tmp_path / "bare.git"
+    git(tmp_path, "clone", "--bare", str(repository), str(bare))
+    git(bare, "config", "user.name", "Test")
+    git(bare, "config", "user.email", "tester@example.org")
+    with pytest.raises(NotImplementedError):
+        GitFileSystem(fo=repository, ref="main", writable=True)
+    fs = GitFileSystem(fo=bare, ref="main", writable=True)
+    match = Match(fs.read("dir/binary").validator)
+    result = fs.cat_ranges(["dir/binary"] * 2, [2, 0], [4, 2], condition=match, on_error="raise")
+    assert result == [b"co", b"se"]
+    with fs.open("dir/binary", "wb") as writer:
+        stale = fs.open("other", "xb")
+        writer.write(b"new")
+        assert fs.cat_file("dir/binary", condition=match) == b"second"
+    with pytest.raises(ConflictError) as exc:
+        stale.close()
+    assert exc.value.kind == "conflict"
+    stale.discard()
+    with pytest.raises(ConflictError) as exc:
+        fs.read_ranges("dir/binary", [], condition=match)
+    assert exc.value.kind == "conflict"
+    assert git(bare, "show", "main:dir/binary") == b"new"
+    with pytest.raises(RuntimeError), fs.open("discard", "wt") as text:
+        text.write("unused")
+        raise RuntimeError
+    assert not fs.exists("discard")
+    with fsspec.open(f"git-rs://{bare}:main@nested/file", "xb", writable=True) as writer:
+        writer.write(b"created")
+    assert git(bare, "show", "main:nested/file") == b"created"
+    with pytest.raises(FileExistsError):
+        fs.pipe_file("nested/file", b"another", mode="create")
+    fs.write("new-empty", b"", condition=Missing())
+    assert fs.cat_file("new-empty") == b""
