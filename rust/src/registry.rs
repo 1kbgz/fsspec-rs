@@ -403,7 +403,7 @@ fn parse_timeout(key: &str, value: &str) -> FsResult<std::time::Duration> {
     Ok(duration)
 }
 
-fn parse_bool(key: &str, value: &str) -> FsResult<bool> {
+pub(crate) fn parse_bool(key: &str, value: &str) -> FsResult<bool> {
     match value.to_ascii_lowercase().as_str() {
         "true" | "1" => Ok(true),
         "false" | "0" => Ok(false),

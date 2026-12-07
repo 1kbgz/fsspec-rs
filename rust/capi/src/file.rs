@@ -156,14 +156,24 @@ pub unsafe extern "C" fn fsspec_file_get_info(
 /// Commits a transactional write.
 #[no_mangle]
 pub unsafe extern "C" fn fsspec_file_commit(file: *mut fsspec_file) -> fsspec_status {
-    guard(|| {
-        let file: &mut FileData = handle_arg_mut(file, "file")?;
-        if !file.finalized {
-            file.inner.commit()?;
-            file.finalized = true;
-        }
-        Ok(())
-    })
+    guard(|| commit_file(file))
+}
+
+/// Commits a transactional write with a structured outcome, including branch conflicts.
+#[no_mangle]
+pub unsafe extern "C" fn fsspec_file_commit_ex(
+    file: *mut fsspec_file,
+) -> fsspec_sys::types::fsspec_operation_status {
+    crate::status::guard_operation(|| Ok(commit_file(file)?))
+}
+
+unsafe fn commit_file(file: *mut fsspec_file) -> fsspec_rs::FsResult<()> {
+    let file: &mut FileData = handle_arg_mut(file, "file")?;
+    if !file.finalized {
+        file.inner.commit()?;
+        file.finalized = true;
+    }
+    Ok(())
 }
 
 /// Discards a transactional write.

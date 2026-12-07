@@ -217,6 +217,7 @@ extern "C" {
         file: *mut fsspec_file,
         out: *mut fsspec_file_info,
     ) -> fsspec_status;
+    pub fn fsspec_file_commit_ex(file: *mut fsspec_file) -> fsspec_operation_status;
     pub fn fsspec_file_commit(file: *mut fsspec_file) -> fsspec_status;
     pub fn fsspec_file_discard(file: *mut fsspec_file) -> fsspec_status;
     pub fn fsspec_file_close(file: *mut fsspec_file) -> fsspec_status;

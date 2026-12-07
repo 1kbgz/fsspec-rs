@@ -32,7 +32,17 @@ blob_id = fs.ukey("data/orders.csv")
 
 The native Rust and C registries use `git:///srv/project:v1.0@data/orders.csv`. A native Rust build needs the `git` Cargo feature, enabled by default. The backend reads local objects through libgit2. Use a commit ID for a stable snapshot across operations. Branch reads follow new commits. Each open handle keeps its original bytes.
 
-Listings include the object's hex ID and Git mode. Symlinks return the committed link text. Submodules appear as entries with mode `160000`. Tree paths use UTF-8. Opening a file buffers its blob in memory. Writes are unsupported.
+Listings include the object's hex ID and Git mode. Symlinks return the committed link text. Submodules appear as entries with mode `160000`. Tree paths use UTF-8. Open handles buffer their blob in memory. A single `read_ranges` resolves one blob for all requested offsets. Pass `Match(fs.read(path).validator)` to check the blob on a later read.
+
+For writes, select a local bare repository and a named branch. Configure Git's `user.name` and `user.email` in the repository or user config.
+
+```python
+fs = fsspec.filesystem("git-rs", path="/srv/project.git", ref="main", writable=True)
+with fs.open("data/orders.csv", "xb") as orders:
+    orders.write(b"id,price\n1,25\n")
+```
+
+Closing a successful write creates one commit. Use `wb` to replace or create a file and `xb` to create it exclusively. A new bare repository can receive its first commit on its named default branch. Flushing keeps bytes private. An exceptional exit from `fs.open` or an explicit `discard()` abandons the write. If the branch tip changed after open, commit raises a conflict and preserves the current tip. Tags and commit IDs remain read-only.
 
 ## Filesystems
 

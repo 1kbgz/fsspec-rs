@@ -1,4 +1,6 @@
 //! Read committed trees from a local Git repository.
+mod writer;
+
 use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -67,7 +69,7 @@ impl FilesystemFactory for GitFactory {
     fn create(&self, path: &str, options: &FsOptions) -> FsResult<SharedFileSystem> {
         if let Some(key) = options
             .keys()
-            .find(|s| !matches!(s.as_str(), "path" | "fo" | "ref"))
+            .find(|s| !matches!(s.as_str(), "path" | "fo" | "ref" | "writable"))
         {
             return Err(FsError::InvalidArgument(format!(
                 "unknown Git option: {key}"
@@ -85,14 +87,24 @@ impl FilesystemFactory for GitFactory {
             .map(String::as_str)
             .or(reference)
             .unwrap_or("HEAD");
-        Ok(Arc::new(GitFs::new(repo, reference)?))
+        let writable = options
+            .get("writable")
+            .map(|s| crate::registry::parse_bool("writable", s))
+            .transpose()?
+            .unwrap_or(false);
+        Ok(Arc::new(if writable {
+            GitFs::writable(repo, reference)?
+        } else {
+            GitFs::new(repo, reference)?
+        }))
     }
 }
 
 /// Read a local working or bare repository at a branch, tag or commit.
 /// Symbolic refs are resolved per operation. Open handles retain the selected blob.
 pub struct GitFs {
-    repo: Mutex<Repository>,
+    repo: Arc<Mutex<Repository>>,
+    writable: bool,
     path: PathBuf,
     reference: String,
 }
@@ -102,10 +114,39 @@ impl GitFs {
         let path = std::path::absolute(path)?;
         let repo = Repository::open(&path).map_err(git_error)?;
         Ok(Self {
-            repo: Mutex::new(repo),
+            repo: Arc::new(Mutex::new(repo)),
+            writable: false,
             path,
             reference: reference.into(),
         })
+    }
+
+    /// Open an explicit local branch for single-file commits to a bare repository.
+    pub fn writable(path: impl AsRef<Path>, branch: &str) -> FsResult<Self> {
+        let name = branch.strip_prefix("refs/heads/").unwrap_or(branch);
+        let reference = format!("refs/heads/{name}");
+        if name.is_empty()
+            || name == "HEAD"
+            || name.starts_with("refs/")
+            || name.contains('\0')
+            || !git2::Reference::is_valid_name(&reference)
+        {
+            return Err(FsError::InvalidArgument(
+                "expected a named local branch".into(),
+            ));
+        }
+        let mut fs = Self::new(path, &reference)?;
+        {
+            let repo = fs.repo.lock().unwrap_or_else(PoisonError::into_inner);
+            if !repo.is_bare() {
+                return Err(FsError::NotSupported(
+                    "Git writes require a bare repository".into(),
+                ));
+            }
+            writer::branch_tip(&repo, &reference)?;
+        }
+        fs.writable = true;
+        Ok(fs)
     }
 
     fn lookup(&self, repo: &Repository, path: &str) -> FsResult<(Oid, i32)> {
@@ -244,7 +285,10 @@ impl FileSystem for GitFs {
         _: Option<OpenOptions>,
     ) -> FsResult<Box<dyn FsFile>> {
         if mode != OpenMode::Read {
-            return Err(readonly());
+            if !self.writable {
+                return Err(readonly());
+            }
+            return writer::open(self, path, mode);
         }
         let repo = self.repo.lock().unwrap_or_else(PoisonError::into_inner);
         let (blob, mode) = self.blob(&repo, path)?;
@@ -290,9 +334,30 @@ impl FileSystem for GitFs {
             validator: Some(validator),
         })
     }
+    fn write(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        options: crate::WriteOptions,
+    ) -> Result<crate::WriteResult, OperationError> {
+        let mode = match options.condition {
+            None => OpenMode::Write,
+            Some(Condition::Missing) => OpenMode::Exclusive,
+            Some(Condition::Match(_)) => {
+                return Err(FsError::NotSupported("Git conditional replacement".into()).into())
+            }
+        };
+        let mut file = self.open(path, mode, None).map_err(|e| match e {
+            FsError::AlreadyExists(message) => OperationError::Conflict(message),
+            other => other.into(),
+        })?;
+        crate::file::write_and_commit(file.as_mut(), |f| f.write_all(bytes))?;
+        Ok(crate::WriteResult { validator: None })
+    }
     fn io_capabilities(&self) -> IoCapabilities {
         IoCapabilities {
             read_match: true,
+            write_missing: self.writable,
             ..Default::default()
         }
     }

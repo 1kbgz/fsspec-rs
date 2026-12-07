@@ -194,6 +194,9 @@ impl PyFileInfo {
 /// Convert an FsError into a Python exception.
 pub fn fs_error_to_pyerr(err: FsError) -> PyErr {
     let kind = err.kind();
+    if kind == fsspec_rs::ErrorKind::Conflict {
+        return crate::io::operation_error_to_pyerr(err.into());
+    }
     let exception = match err {
         FsError::NotFound(msg) => PyFileNotFoundError::new_err(msg),
         FsError::PermissionDenied(msg) => PyPermissionError::new_err(msg),
