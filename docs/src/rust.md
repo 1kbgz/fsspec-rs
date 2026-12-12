@@ -286,10 +286,9 @@ write, append, exclusive-create, and copy operations.
 
 ## Browser WebAssembly
 
-The core crate supports `wasm32-unknown-unknown` with `default-features = false`.
-The `async`, `object-store`, and `s3` features enable native runtime adapters and are
-not browser features. `AsyncFileSystem`, `AsyncFsFile`, and `IoFuture` are available
-without them. Browser backends use their own JavaScript executor, such as
+The core crate supports `wasm32-unknown-unknown` with or without default features.
+On Wasm, Cargo skips the native S3, AWS SDK, Git, object store and Tokio
+dependencies. `AsyncFileSystem`, `AsyncFsFile` and `IoFuture` remain available. Browser backends use their own JavaScript executor, such as
 `wasm_bindgen_futures::spawn_local`, and await promises with `JsFuture`.
 
 On this target, filesystem factories, shared filesystems, files, cache callbacks,
@@ -328,14 +327,9 @@ ChromeDriver on `PATH`, or a `CHROMEDRIVER` path. Both targets install the
 `S3Fs` wraps `object_store::aws::AmazonS3` and runs its async calls through an
 embedded Tokio runtime to implement the synchronous `FileSystem` trait.
 
-`S3Fs` and the registry's `s3` protocol come from the `s3` feature, which is on by
-default. With `default-features = false` the crate does not depend on `object_store` or
-Tokio and builds for `wasm32-unknown-unknown`:
-
-```toml
-[dependencies]
-fsspec_rs = { version = "0.2", default-features = false }
-```
+Native builds enable `s3` by default. This provides `S3Fs` and the registry's
+`s3` protocol. Add `aws-profiles` to use named profiles. Use
+`default-features = false` for a core build without native backends.
 
 `S3Config` supports:
 

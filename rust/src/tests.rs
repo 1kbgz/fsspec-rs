@@ -895,6 +895,7 @@ fn pipe_file_returns_commit_errors() {
     assert!(error.to_string().contains("upload rejected"));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn put_file_returns_commit_errors() {
     let source = tempfile::NamedTempFile::new().unwrap();
@@ -963,6 +964,7 @@ fn byte_operation_defaults_reject_conditions_without_modifying_files() {
     assert!(!fs.exists("/missing").unwrap());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn local_and_memory_byte_writes_support_exclusive_create_only() {
     use crate::{Condition, IoCapabilities, OperationError, Validator, WriteOptions};
@@ -1002,6 +1004,7 @@ fn local_and_memory_byte_writes_support_exclusive_create_only() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn local_and_memory_missing_writes_allow_one_concurrent_writer() {
     use crate::{Condition, OperationError, WriteOptions};
@@ -1168,6 +1171,7 @@ fn default_range_reads_preserve_order_and_fail_closed() {
     ));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn default_range_reads_reject_directories_even_for_empty_ranges() {
     use crate::{ByteRange, OperationError, RangeReadOptions};

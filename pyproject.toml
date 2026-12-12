@@ -207,8 +207,8 @@ links = ["fsspec"]
 [tool.hatch.build.hooks.hatch-rs.artifacts.library-source-features]
 bundled = ["capi"]
 external = ["capi"]
-static = ["direct"]
-direct = ["direct"]
+static = ["direct", "aws-profiles"]
+direct = ["direct", "aws-profiles"]
 
 [tool.hatch.build.targets.sdist]
 packages = [

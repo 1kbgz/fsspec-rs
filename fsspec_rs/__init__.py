@@ -14,6 +14,7 @@ if _os.name == "nt" and (_PREFIX / "lib").is_dir():
 # Register with fsspec so protocols are usable immediately after import
 from fsspec.registry import register_implementation as _register
 
+from fsspec_rs import fsspec_rs as _native
 from fsspec_rs.fsspec_rs import (
     CancelledError,
     ConflictError,
@@ -30,8 +31,6 @@ from fsspec_rs.fsspec_rs import (
     RustLocalFs,
     RustMemoryFile,
     RustMemoryFs,
-    RustS3File,
-    RustS3Fs,
     UnavailableError,
     UnknownOutcomeError,
     Validator,
@@ -42,13 +41,16 @@ from fsspec_rs.fsspec_rs import (
 from fsspec_rs.git import GitFileSystem
 from fsspec_rs.local import LocalFile, LocalFileSystem
 from fsspec_rs.memory import MemoryFile, MemoryFileSystem
-from fsspec_rs.s3 import S3File, S3FileSystem
 
 _register("git-rs", GitFileSystem)
 _register("file-rs", LocalFileSystem)
 _register("local-rs", LocalFileSystem)
 _register("memory-rs", MemoryFileSystem)
-_register("s3-rs", S3FileSystem)
+if hasattr(_native, "RustS3Fs"):
+    from fsspec_rs.fsspec_rs import RustS3File, RustS3Fs
+    from fsspec_rs.s3 import S3File, S3FileSystem
+
+    _register("s3-rs", S3FileSystem)
 del _register
 
 

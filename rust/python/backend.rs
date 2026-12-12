@@ -10,9 +10,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use fsspec_rs::{
-    FilesystemFactory, FsOptions, FsResult, S3ClientOptions, S3Config, SharedFileSystem,
-};
+use fsspec_rs::{FilesystemFactory, FsOptions, FsResult, SharedFileSystem};
+#[cfg(not(target_arch = "wasm32"))]
+use fsspec_rs::{S3ClientOptions, S3Config};
 
 /// Whether this extension talks to a shared `libfsspec` rather than its own
 /// copy of the backends.
@@ -83,9 +83,9 @@ mod route {
 mod route {
     use std::sync::{Arc, PoisonError};
 
-    use fsspec_rs::{
-        FsResult, LocalFs, S3ClientOptions, S3Config, S3Fs, SharedFileSystem, DEFAULT_FILESYSTEMS,
-    };
+    use fsspec_rs::{FsResult, LocalFs, SharedFileSystem, DEFAULT_FILESYSTEMS};
+    #[cfg(not(target_arch = "wasm32"))]
+    use fsspec_rs::{S3ClientOptions, S3Config, S3Fs};
 
     pub fn local(auto_mkdir: bool) -> FsResult<SharedFileSystem> {
         Ok(Arc::new(LocalFs::with_auto_mkdir(auto_mkdir)))
@@ -95,8 +95,10 @@ mod route {
         Ok(fsspec_rs::url_to_fs("memory://", &fsspec_rs::FsOptions::new())?.0)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub type S3Objects = fsspec_rs::S3ObjectReader;
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn s3(
         config: S3Config,
         client: S3ClientOptions,
@@ -123,8 +125,10 @@ pub fn memory() -> FsResult<SharedFileSystem> {
     route::memory()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use route::S3Objects;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn s3(config: S3Config, client: S3ClientOptions) -> FsResult<(SharedFileSystem, S3Objects)> {
     route::s3(config, client)
 }

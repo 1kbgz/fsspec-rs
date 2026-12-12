@@ -14,30 +14,30 @@ path = "src/lib.rs"
 crate-type = ["rlib"]
 
 [dependencies]
-object_store = { version = "0.14", optional = true }
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"], optional = true }
-futures-util = { version = "0.3", optional = true }
-async-trait = { version = "0.1", optional = true }
-bytes = "1"
 sha2 = "0.11"
-url = "2"
-percent-encoding = "2"
 
 [features]
 default = ["s3", "git"]
 git = ["dep:git2"]
-# Runtime-backed object adapters; disabling all default features preserves the wasm build.
+# Runtime-backed adapters are native-only, including in default builds.
 async = ["dep:tokio"]
-object-store = ["async", "dep:object_store", "dep:futures-util", "dep:async-trait"]
+object-store = ["async", "dep:bytes", "dep:object_store", "dep:futures-util", "dep:async-trait"]
 aws-profiles = ["s3", "dep:aws-config", "dep:aws-credential-types", "dep:futures-lite"]
 # S3Fs and the `s3` registry protocol.
-s3 = ["object-store", "object_store/aws", "dep:tempfile", "dep:http-body"]
+s3 = ["object-store", "object_store/aws", "dep:tempfile", "dep:http-body", "dep:url", "dep:percent-encoding"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-futures-lite = { version = "2", optional = true }
+bytes = { version = "1", optional = true }
+url = { version = "2", optional = true }
+percent-encoding = { version = "2", optional = true }
+object_store = { version = "0.14", optional = true }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"], optional = true }
+futures-util = { version = "0.3", optional = true }
+async-trait = { version = "0.1", optional = true }
 aws-config = { version = "1", optional = true }
 aws-credential-types = { version = "1", optional = true }
 http-body = { version = "1", optional = true }
+futures-lite = { version = "2", optional = true }
 tempfile = { version = "3", optional = true }
 git2 = { version = "0.21", optional = true, default-features = false, features = ["vendored-libgit2"] }
 

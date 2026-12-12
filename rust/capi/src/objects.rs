@@ -153,6 +153,54 @@ mod tests {
     }
 
     #[test]
+    fn profile_support_matches_for_sync_and_async_constructors() {
+        unsafe {
+            let options = fsspec_options_new();
+            assert_eq!(
+                fsspec_options_set(
+                    options,
+                    b"profile".as_ptr().cast(),
+                    7,
+                    b"named".as_ptr().cast(),
+                    5
+                ),
+                FSSPEC_OK
+            );
+            let expected = if cfg!(feature = "aws-profiles") {
+                FSSPEC_OK
+            } else {
+                FSSPEC_NOT_SUPPORTED
+            };
+            let mut fs = ptr::null_mut();
+            let mut objects = ptr::null_mut();
+            let mut async_fs = ptr::null_mut();
+            let bucket = b"bucket".as_ptr().cast();
+            assert_eq!(
+                fsspec_s3_open(bucket, 6, options, &mut fs, &mut objects),
+                expected
+            );
+            assert_eq!(
+                crate::fsspec_async_s3_open(
+                    bucket,
+                    6,
+                    options,
+                    ptr::null(),
+                    &mut async_fs,
+                    ptr::null_mut()
+                ),
+                expected as i32
+            );
+            assert_eq!(fs.is_null(), expected != FSSPEC_OK);
+            assert_eq!(objects.is_null(), expected != FSSPEC_OK);
+            assert_eq!(async_fs.is_null(), expected != FSSPEC_OK);
+            crate::fsspec_async_fs_release(async_fs);
+            fsspec_object_store_release(objects);
+            fsspec_fs_release(fs);
+            fsspec_options_free(options);
+        }
+    }
+
+    #[test]
     fn invalid_options_match_the_registry_factory() {
         for (key, value) in [
             ("max_retries", "x"),

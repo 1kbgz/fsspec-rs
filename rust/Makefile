@@ -29,8 +29,9 @@ check:
 # alias
 checks: check
 
-check-wasm:  ## check that the core crate builds for wasm32 without the s3 feature
+check-wasm:  ## check the core crate on wasm32 with and without default features
 	rustup target add wasm32-unknown-unknown
+	RUSTFLAGS="-D warnings" cargo check -p fsspec_rs --all-targets --target wasm32-unknown-unknown
 	RUSTFLAGS="-D warnings" cargo check -p fsspec_rs --no-default-features --target wasm32-unknown-unknown
 
 wasm-test-tools:  ## install the runner matching Cargo.lock
@@ -39,7 +40,7 @@ wasm-test-tools:  ## install the runner matching Cargo.lock
 
 test-wasm: wasm-test-tools  ## run core tests in Node without native runtime features
 	CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER=wasm-bindgen-test-runner \
-		cargo test -p fsspec_rs --no-default-features --target wasm32-unknown-unknown --test wasm
+		cargo test -p fsspec_rs --target wasm32-unknown-unknown --test wasm
 
 test-browser: wasm-test-tools  ## run OPFS integration in headless Chrome (requires chromedriver)
 	CHROMEDRIVER="$${CHROMEDRIVER:-chromedriver}" CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER=wasm-bindgen-test-runner \
