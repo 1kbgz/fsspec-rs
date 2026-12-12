@@ -166,12 +166,13 @@ no-ops.
 
 Credential resolution follows this order:
 
-1. Explicit constructor arguments: `key`, `secret`, `token`, `region`,
+1. Explicit constructor arguments: `key`, `secret`, `token`, `profile`, `region`,
    `endpoint_url`, and `anon`
 1. `fsspec.config.conf["s3"]`, including values populated from fsspec config
    environment variables
-1. `object_store`'s own AWS credential chain, such as environment variables,
-   profiles, and instance or task roles
+1. AWS environment credentials, then the SDK credential chain for AWS endpoints
+
+See [S3 configuration](api.md#s3-configuration) for named profiles and SSO.
 
 `client_kwargs={"endpoint_url": ...}` is accepted for compatibility with s3fs.
 The Rust backend allows plain HTTP when the endpoint starts with `http://`,

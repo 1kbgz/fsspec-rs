@@ -29,10 +29,14 @@ git = ["dep:git2"]
 # Runtime-backed object adapters; disabling all default features preserves the wasm build.
 async = ["dep:tokio"]
 object-store = ["async", "dep:object_store", "dep:futures-util", "dep:async-trait"]
+aws-profiles = ["s3", "dep:aws-config", "dep:aws-credential-types", "dep:futures-lite"]
 # S3Fs and the `s3` registry protocol.
-s3 = ["object-store", "object_store/aws", "dep:tempfile","dep:http-body"]
+s3 = ["object-store", "object_store/aws", "dep:tempfile", "dep:http-body"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+futures-lite = { version = "2", optional = true }
+aws-config = { version = "1", optional = true }
+aws-credential-types = { version = "1", optional = true }
 http-body = { version = "1", optional = true }
 tempfile = { version = "3", optional = true }
 git2 = { version = "0.21", optional = true, default-features = false, features = ["vendored-libgit2"] }

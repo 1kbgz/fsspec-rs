@@ -82,7 +82,28 @@ key, secret and optional token together; partial explicit credentials are errors
 `anon=True` ignores credentials. Region precedence is explicit, Python fsspec
 configuration where applicable, `AWS_REGION`, then `AWS_DEFAULT_REGION`.
 Custom endpoints are explicit; AWS endpoint environment variables are ignored.
-Profiles, SSO and `credential_process` are not supported.
+
+To use a named AWS profile, pass `profile="analytics"` to either constructor.
+A named profile takes precedence over environment keys. A missing profile fails
+on first use. Combining a profile with explicit keys, a token or `anon=True`
+raises an error. `S3FileSystem` also accepts `profile` in `fsspec.config.conf["s3"]`.
+
+The bundled AWS SDK reads shared credentials and config files, including
+`credential_process` and existing SSO sessions. Sign in to SSO separately.
+Each client caches its credentials and refreshes temporary credentials within
+one minute of expiry. Reads and writes share the same provider.
+A profile region supplies the fallback after the region settings above.
+
+For AWS endpoints without explicit credentials, the SDK uses its default
+credential chain, including `AWS_PROFILE` and instance roles. Custom endpoints
+require an explicit profile to use shared profile credentials.
+
+```python
+from fsspec_rs import S3FileSystem
+
+aws = S3FileSystem(bucket="reports", profile="analytics")
+local = S3FileSystem(bucket="reports", endpoint_url="http://localhost:9000", profile="minio")
+```
 
 Instance caches retain construction-time environment defaults. Explicit endpoint,
 credentials and client options distinguish configured instances. To select a

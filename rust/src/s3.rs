@@ -16,6 +16,8 @@ use object_store::{MultipartUpload, ObjectStore, ObjectStoreExt, PutMode, PutPay
 use tokio::runtime::Runtime;
 
 mod async_reads;
+#[cfg(feature = "aws-profiles")]
+mod credentials;
 mod exclusive;
 use exclusive::ExclusiveFile;
 mod objects;
@@ -207,6 +209,8 @@ impl S3Config {
 #[non_exhaustive]
 #[derive(Clone, Debug, Default)]
 pub struct S3ClientOptions {
+    /// Named AWS profile. Requires the `aws-profiles` feature.
+    pub profile: Option<String>,
     pub connect_timeout: Option<Duration>,
     pub request_timeout: Option<Duration>,
     /// Retry count for the general client, including reads and legacy operations.
@@ -251,7 +255,28 @@ fn s3_builder(
     cfg: S3Config,
     options: S3ClientOptions,
 ) -> FsResult<(S3Config, AmazonS3Builder, String)> {
-    let cfg = cfg.resolve_environment(|key| std::env::var(key).ok().filter(|v| !v.is_empty()))?;
+    if let Some(name) = &options.profile {
+        if name.trim().is_empty()
+            || cfg.anon
+            || cfg.access_key_id.is_some()
+            || cfg.secret_access_key.is_some()
+            || cfg.session_token.is_some()
+        {
+            return Err(FsError::InvalidArgument(
+                "profile must be nonempty and cannot be combined with anonymous or static credentials".into()
+            ));
+        }
+        #[cfg(not(feature = "aws-profiles"))]
+        return Err(FsError::NotSupported(
+            "profile requires the aws-profiles feature".into(),
+        ));
+    }
+    let cfg = cfg.resolve_environment(|key| {
+        if options.profile.is_some() && !matches!(key, "AWS_REGION" | "AWS_DEFAULT_REGION") {
+            return None;
+        }
+        std::env::var(key).ok().filter(|v| !v.is_empty())
+    })?;
     let mut client = object_store::ClientOptions::new()
         .with_config(object_store::ClientConfigKey::RandomizeAddresses, "true");
     if let Some(timeout) = options.connect_timeout {
@@ -279,6 +304,25 @@ fn s3_builder(
         .with_client_options(client)
         .with_retry(retry);
 
+    // Custom stores must explicitly opt into profile credentials.
+    #[cfg(feature = "aws-profiles")]
+    let cfg = {
+        let mut cfg = cfg;
+        if !cfg.anon
+            && cfg.access_key_id.is_none()
+            && (cfg.endpoint_url.is_none() || options.profile.is_some())
+        {
+            cfg.region = cfg
+                .region
+                .or_else(|| credentials::region(options.profile.as_deref()));
+            let region = cfg.region.clone().unwrap_or_else(|| "us-east-1".into());
+            builder = builder.with_credentials(Arc::new(credentials::Provider::new(
+                options.profile,
+                region,
+            )));
+        }
+        cfg
+    };
     if let Some(ref region) = cfg.region {
         builder = builder.with_region(region);
     }
@@ -1401,6 +1445,17 @@ mod tests {
     use super::*;
     use object_store::memory::InMemory;
     use std::io::{Read, Write};
+
+    #[cfg(not(feature = "aws-profiles"))]
+    #[test]
+    fn profiles_require_sdk_support() {
+        let mut options = S3ClientOptions::default();
+        options.profile = Some("named".into());
+        assert!(matches!(
+            S3Fs::with_client_options(S3Config::new("bucket"), options),
+            Err(FsError::NotSupported(_))
+        ));
+    }
 
     #[test]
     fn environment_defaults_keep_explicit_credentials_together() {

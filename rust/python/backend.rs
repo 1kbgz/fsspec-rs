@@ -43,6 +43,7 @@ mod route {
             ("key", config.access_key_id),
             ("secret", config.secret_access_key),
             ("token", config.session_token),
+            ("profile", client.profile),
             ("endpoint_url", config.endpoint_url),
             ("region", config.region),
         ];

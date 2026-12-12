@@ -352,14 +352,21 @@ Plain HTTP is allowed automatically when `endpoint_url` starts with
 `http://`, which is useful for MinIO and LocalStack.
 
 Region precedence is explicit `region`, `AWS_REGION`, then `AWS_DEFAULT_REGION`;
-without any value the backend uses `us-east-1`. When no explicit credential field
+the backend then uses the profile region when available and defaults to `us-east-1`. When no explicit credential field
 is supplied, static credentials come from `AWS_ACCESS_KEY_ID`,
 `AWS_SECRET_ACCESS_KEY`, and optional `AWS_SESSION_TOKEN`. Key and secret are
 required together. Explicit credentials never inherit an environment token.
 Anonymous access ignores credential fields. Without static credentials, the
-existing instance-metadata provider remains available. Profiles, SSO and
-`credential_process` are not implemented. AWS endpoint environment variables
-are not imported; custom endpoints require `endpoint_url`.
+existing instance-metadata provider remains available. Custom endpoints require
+`endpoint_url`.
+
+Enable the `aws-profiles` feature for the AWS SDK credential chain. The shared
+C library enables this feature. Set `S3ClientOptions::profile` or the registry
+option `profile` to select a named profile, including a `credential_process`
+or an existing SSO session. Named profiles override environment credentials and
+cannot be combined with explicit credentials or anonymous access. Custom
+endpoints require a named profile to load shared profile credentials. See
+[S3 configuration](api.md#s3-configuration) for refresh and precedence.
 
 `S3Fs::with_client_options(config, S3ClientOptions)` accepts transport overrides.
 Construct the non-exhaustive options with `Default`, then assign the fields you need.
@@ -428,11 +435,11 @@ replaces its factory and drops its cached instances.
 
 `FilesystemRegistry::default()` registers:
 
-| Protocol        | Filesystem                      | Options                                                                                                                                         |
-| --------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `file`, `local` | `LocalFs`                       | `auto_mkdir`                                                                                                                                    |
-| `memory`        | `MemoryFs`, one per process     | none                                                                                                                                            |
-| `s3`            | `S3Fs`, one instance per bucket | `key`, `secret`, `token`, `endpoint_url`, `region`, `anon`, `virtual_hosted_style_request`, `connect_timeout`, `request_timeout`, `max_retries` |
+| Protocol        | Filesystem                      | Options                                                                                                                                                    |
+| --------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file`, `local` | `LocalFs`                       | `auto_mkdir`                                                                                                                                               |
+| `memory`        | `MemoryFs`, one per process     | none                                                                                                                                                       |
+| `s3`            | `S3Fs`, one instance per bucket | `key`, `secret`, `token`, `profile`, `endpoint_url`, `region`, `anon`, `virtual_hosted_style_request`, `connect_timeout`, `request_timeout`, `max_retries` |
 
 Registry and C options encode timeouts as finite positive seconds and `max_retries`
 as a nonnegative integer, all supplied as strings. Unknown options are rejected. Boolean options accept `true`, `false`, `1`, and `0`.

@@ -39,6 +39,7 @@ impl RustS3Fs {
     /// * `endpoint_url` — custom endpoint (for B2, MinIO, etc.)
     /// * `region` — AWS region
     /// * `token` — session token
+    /// * `profile` — named AWS profile
     /// * `anon` — anonymous access (no signing)
     /// * `client_kwargs` — optional dict; `endpoint_url` is extracted if present
     /// * `client_options` — connect_timeout/request_timeout in seconds and max_retries
@@ -53,6 +54,7 @@ impl RustS3Fs {
         anon = false,
         client_kwargs = None,
         client_options = None,
+        profile = None,
     ))]
     fn py_new(
         bucket: &str,
@@ -64,6 +66,7 @@ impl RustS3Fs {
         anon: bool,
         client_kwargs: Option<&Bound<'_, PyDict>>,
         client_options: Option<&Bound<'_, PyDict>>,
+        profile: Option<String>,
     ) -> PyResult<Self> {
         // Allow endpoint_url to be overridden via client_kwargs (matching s3fs convention)
         let effective_endpoint = if endpoint_url.is_some() {
@@ -90,6 +93,7 @@ impl RustS3Fs {
         };
 
         let mut client = S3ClientOptions::default();
+        client.profile = profile;
         if let Some(options) = client_options {
             for (key, value) in options.iter() {
                 let key: String = key.extract()?;
