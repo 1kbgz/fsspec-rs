@@ -15,6 +15,7 @@ enum Fault {
     Precondition,
     WrongValidator,
     ShortBody,
+    DisconnectOnce,
     MissingValidator,
 }
 
@@ -180,7 +181,11 @@ fn serve(mut socket: TcpStream, state: Arc<(Mutex<State>, Condvar)>) {
         state.active += 1;
         state.peak = state.peak.max(state.active);
         state.requests.push(request.clone());
-        state.fault
+        let fault = state.fault;
+        if request.method == "GET" && matches!(fault, Fault::DisconnectOnce) {
+            state.fault = Fault::None;
+        }
+        fault
     };
     state.1.notify_all();
     let conflict = request
@@ -228,6 +233,9 @@ fn serve(mut socket: TcpStream, state: Arc<(Mutex<State>, Condvar)>) {
             // permit as soon as they arrive, before this worker runs again.
             guard.active -= 1;
             drop(guard);
+            if matches!(fault, Fault::DisconnectOnce) {
+                body.pop();
+            }
             let _ = socket.write_all(&body);
         }
     }
@@ -300,6 +308,28 @@ fn s3_ranges_coalesce_and_split_requests_with_one_validator() {
 }
 
 #[test]
+fn s3_resumes_interrupted_range_with_original_validator() {
+    let server = RangeServer::new(false);
+    server.fault(Fault::DisconnectOnce);
+    let result = server
+        .filesystem("bucket")
+        .read_ranges("key", &[range(4, 12)], RangeReadOptions::default())
+        .unwrap();
+    assert_eq!(result.data, vec![(4..12).collect::<Vec<u8>>()]);
+    let gets: Vec<_> = server
+        .requests()
+        .into_iter()
+        .filter(|r| r.method == "GET")
+        .collect();
+    assert_eq!(gets.len(), 2);
+    assert_eq!(gets[0].range, Some((4, 12)));
+    assert_eq!(gets[1].range, Some((11, 12)));
+    assert!(gets
+        .iter()
+        .all(|r| r.if_match.as_deref() == Some("\"stable\"")));
+}
+
+#[test]
 fn s3_range_errors_discard_partial_output_and_release_permits() {
     let server = RangeServer::new(false);
     let fs = server.filesystem("bucket");
@@ -331,7 +361,7 @@ fn s3_range_errors_discard_partial_output_and_release_permits() {
                 "{result:?}"
             ),
             Fault::ShortBody => assert!(result.is_err()),
-            Fault::None => unreachable!(),
+            Fault::None | Fault::DisconnectOnce => unreachable!(),
         }
     }
     server.fault(Fault::None);

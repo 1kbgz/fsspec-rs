@@ -316,6 +316,7 @@ dependencies = [
  "bytes",
  "futures-util",
  "git2",
+ "http-body",
  "object_store",
  "percent-encoding",
  "sha2",

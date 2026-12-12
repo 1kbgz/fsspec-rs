@@ -192,8 +192,8 @@ ranges each receive their own output buffer.
 S3 reads metadata once, then pins data requests to its validator, including
 requests made without a caller-supplied Match. It rejects changed validators,
 response bounds or response lengths instead of returning partial results. All
-range-read calls and S3 instances using the same canonical endpoint share an
-additional cap of eight active requests, including metadata requests. Data-request
+clients using the same canonical S3 endpoint share a cap of eight active HTTP
+requests, including writes and metadata requests. Data-request
 permits remain held until their response bodies finish. The first request failure
 drops the operation's remaining futures.
 

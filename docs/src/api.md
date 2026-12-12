@@ -69,7 +69,11 @@ enables or disables create-only multipart completion. Unknown keys and invalid v
 rejected. Omitted settings retain the backend defaults: 5 seconds to connect,
 30 seconds per request, and 10 retries. Typed writes always use zero retries;
 the setting applies to the general client used by reads and legacy operations.
-Request timeout is not an overall operation deadline.
+The request timeout covers one HTTP attempt. Clients sharing an endpoint allow
+up to eight simultaneous requests, including streamed bodies. HTTP 429 and 503
+pause new requests across those clients for 100 ms or the numeric `Retry-After`
+delay, capped at 30 seconds. New connections shuffle resolved addresses.
+Interrupted reads with an ETag can resume within the configured retry limit.
 
 For `S3FileSystem`, explicit credentials take precedence over
 `fsspec.config.conf["s3"]`, then AWS environment credentials. Each source supplies

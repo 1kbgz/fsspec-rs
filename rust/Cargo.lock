@@ -350,6 +350,7 @@ dependencies = [
  "bytes",
  "futures-util",
  "git2",
+ "http-body",
  "js-sys",
  "object_store",
  "percent-encoding",

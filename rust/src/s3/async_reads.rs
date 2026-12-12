@@ -93,11 +93,6 @@ impl FilesystemProvider for NativeFilesystem {
         };
         let fs = self.fs.clone();
         spawn(completion, async move {
-            let _permit = fs
-                .range_permits
-                .acquire()
-                .await
-                .expect("endpoint semaphore remains open");
             fs.write_at(path, data.into(), options).await?;
             Ok(Value::Unit)
         });
@@ -109,12 +104,7 @@ impl FilesystemProvider for NativeFilesystem {
             Err(e) => return completion.complete(Err(e)),
         };
         let store = self.fs.store.clone();
-        let permits = self.fs.range_permits.clone();
         spawn(completion, async move {
-            let _permit = permits
-                .acquire()
-                .await
-                .expect("endpoint semaphore remains open");
             let meta = store
                 .head(&path)
                 .await
@@ -128,13 +118,8 @@ impl FilesystemProvider for NativeFilesystem {
             Err(e) => return completion.complete(Err(e)),
         };
         let store = self.fs.store.clone();
-        let permits = self.fs.range_permits.clone();
         let context = self.context.clone();
         spawn(completion, async move {
-            let _permit = permits
-                .acquire()
-                .await
-                .expect("endpoint semaphore remains open");
             let meta = store
                 .head(&path)
                 .await
@@ -156,7 +141,6 @@ impl FilesystemProvider for NativeFilesystem {
                 path,
                 etag,
                 info,
-                permits: permits.clone(),
                 position: Arc::new(Mutex::new(0)),
             };
             Ok(Value::File(AsyncFile::new(
@@ -173,7 +157,6 @@ struct NativeFile {
     path: ObjectPath,
     etag: String,
     info: FileInfo,
-    permits: Arc<Semaphore>,
     position: Arc<Mutex<u64>>,
 }
 impl FileProvider for NativeFile {
@@ -192,13 +175,8 @@ impl FileProvider for NativeFile {
         let store = self.store.clone();
         let path = self.path.clone();
         let etag = self.etag.clone();
-        let permits = self.permits.clone();
         let position = self.position.clone();
         spawn(completion, async move {
-            let _permit = permits
-                .acquire()
-                .await
-                .expect("endpoint semaphore remains open");
             let result = store
                 .get_opts(
                     &path,

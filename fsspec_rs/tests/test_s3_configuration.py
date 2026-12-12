@@ -1,6 +1,7 @@
 """S3 configuration is consistent through direct and C-linked Python routes."""
 
 from threading import Event
+from time import monotonic
 
 import pytest
 from fsspec.config import conf
@@ -99,6 +100,32 @@ def test_read_retry_limit(s3_class, s3_endpoint, monkeypatch, retries):
         fs.read("test/value")
     assert caught.value.retry_safe
     assert len(attempts) == retries + 1
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_slowdown_applies_to_other_clients_on_endpoint(s3_endpoint, monkeypatch, status):
+    original = s3_endpoint.handler.do_GET
+    s3_endpoint.objects["/test/value"] = (b"value", '"version"')
+    attempts = []
+
+    def throttled(handler):
+        attempts.append(monotonic())
+        if len(attempts) == 1:
+            handler.send_response(status)
+            handler.send_header("Retry-After", "1")
+            handler.send_header("Content-Length", "0")
+            handler.end_headers()
+        else:
+            original(handler)
+
+    monkeypatch.setattr(s3_endpoint.handler, "do_GET", throttled)
+    first = RustS3Fs(bucket="other", endpoint_url=s3_endpoint, anon=True, client_options={"max_retries": 0})
+    second = RustS3Fs(bucket="test", endpoint_url=f"{s3_endpoint}/", anon=True)
+    with pytest.raises(UnavailableError):
+        first.read("other/value")
+    assert second.read("test/value").data == b"value"
+    assert len(attempts) == 2
+    assert attempts[1] - attempts[0] >= 0.95
 
 
 def test_request_timeout(s3_class, s3_endpoint, monkeypatch):
