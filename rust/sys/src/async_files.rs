@@ -1,4 +1,4 @@
-//! Owned read-only async handles from the shared library.
+//! Owned async handles from the shared library.
 use crate::{
     async_io::{check, Operation, Value},
     ffi,
@@ -127,6 +127,29 @@ impl AsyncFilesystem {
                 )
             })
         }
+    }
+    pub fn write(
+        &self,
+        path: &str,
+        data: &[u8],
+        write: fsspec_rs::WriteOptions,
+        timeout: Option<Duration>,
+    ) -> Result<Operation> {
+        crate::operations::with_write_options(&write, |write| unsafe {
+            start(timeout, |options, out, error| {
+                ffi::fsspec_async_fs_write(
+                    self.0,
+                    path.as_ptr().cast(),
+                    path.len(),
+                    data.as_ptr(),
+                    data.len(),
+                    write,
+                    options,
+                    out,
+                    error,
+                )
+            })
+        })
     }
     pub fn open_read(&self, path: &str, timeout: Option<Duration>) -> Result<Operation> {
         unsafe {

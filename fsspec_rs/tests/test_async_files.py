@@ -1,7 +1,23 @@
 """Foreign asyncio files through the installed C ABI, including cleanup and limits."""
 
 import asyncio
-from ctypes import CFUNCTYPE, POINTER, Structure, byref, c_char_p, c_int32, c_int64, c_size_t, c_uint32, c_uint64, c_void_p, cast, sizeof, string_at
+from ctypes import (
+    CFUNCTYPE,
+    POINTER,
+    Structure,
+    byref,
+    c_char_p,
+    c_int32,
+    c_int64,
+    c_size_t,
+    c_uint32,
+    c_uint64,
+    c_void_p,
+    cast,
+    pointer,
+    sizeof,
+    string_at,
+)
 
 import pytest
 
@@ -14,7 +30,7 @@ from fsspec_rs.tests.test_async_capi import (
     _load_library,
     create,
 )
-from fsspec_rs.tests.test_capi import FileInfo, String, StringList
+from fsspec_rs.tests.test_capi import Condition, FileInfo, String, StringList, WriteOptions
 
 READ = CFUNCTYPE(None, c_void_p, c_size_t, c_void_p)
 SEEK = CFUNCTYPE(None, c_void_p, c_int64, c_uint32, c_void_p)
@@ -70,6 +86,7 @@ def lib():
         "async_file_seek": ([c_void_p, c_int64, c_uint32, POINTER(Options), out, error], c_int32),
         "async_file_info": ([c_void_p, POINTER(Options), out, error], c_int32),
         "async_fs_open_read": ([c_void_p, c_char_p, c_size_t, POINTER(Options), out, error], c_int32),
+        "async_fs_write": ([c_void_p, c_char_p, c_size_t, c_char_p, c_size_t, POINTER(WriteOptions), POINTER(Options), out, error], c_int32),
         "async_fs_info": ([c_void_p, c_char_p, c_size_t, POINTER(Options), out, error], c_int32),
         "completion_file": ([c_void_p, c_void_p], None),
         "completion_info": ([c_void_p, POINTER(FileInfo)], None),
@@ -408,3 +425,89 @@ def test_native_s3_constructor_preserves_output_on_error(lib):
     assert output.value == 123
     assert error and error.contents.message.value()
     lib.fsspec_async_error_free(error)
+
+
+@pytest.fixture
+def native_writer(lib, s3_endpoint):
+    ctx = context(lib)
+    fs = c_void_p()
+    options = lib.fsspec_options_new()
+    try:
+        for key, value in [(b"endpoint_url", str(s3_endpoint).encode()), (b"anon", b"true")]:
+            assert lib.fsspec_options_set(options, key, len(key), value, len(value)) == 0
+        assert lib.fsspec_async_s3_open(b"test", 4, options, ctx, byref(fs), None) == 0
+        yield fs
+    finally:
+        lib.fsspec_options_free(options)
+        lib.fsspec_async_fs_release(fs)
+        lib.fsspec_async_context_release(ctx)
+
+
+def test_async_create_overwrite_and_input_limits(lib, native_writer, s3_endpoint):
+    async def run():
+        path = b"test/part"
+        missing = WriteOptions(sizeof(WriteOptions), pointer(Condition(2, None)))
+
+        def write(data, options=None, **kwargs):
+            return start(lib, "async_fs_write", native_writer, path, len(path), data, len(data), options, **kwargs)
+
+        assert not write(b"x" * 64, expected=7)
+        assert not start(lib, "async_fs_write", native_writer, path, len(path), None, 1, None, expected=7)
+        assert await drained(lib, write(b"a\x00b", byref(missing))) == (0, None)
+        assert (await drained(lib, write(b"second", byref(missing))))[0] == 10
+        assert s3_endpoint.objects["/test/part"][0] == b"a\x00b"
+        assert await drained(lib, write(b"")) == (0, None)
+        assert s3_endpoint.objects["/test/part"][0] == b""
+        assert (await drained(lib, start(lib, "async_fs_write", native_writer, b"s3://other/key", 14, b"x", 1, None)))[0] == 7
+        assert await finish(lib, start(lib, "async_fs_close", native_writer)) == (0, None)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("stored, expected", [(b"saved", 0), (b"other", 10), (None, 16)])
+def test_async_uncertain_create_does_not_replay(lib, native_writer, s3_endpoint, monkeypatch, stored, expected):
+    attempts = []
+
+    def fail(handler):
+        attempts.append(handler.rfile.read(int(handler.headers["Content-Length"])))
+        if stored is not None:
+            s3_endpoint.objects[handler.path] = (stored, '"opaque"')
+        handler.respond(503)
+
+    monkeypatch.setattr(s3_endpoint.handler, "do_PUT", fail)
+    missing = WriteOptions(sizeof(WriteOptions), pointer(Condition(2, None)))
+    op = start(lib, "async_fs_write", native_writer, b"part", 4, b"saved", 5, byref(missing))
+    assert asyncio.run(drained(lib, op))[0] == expected
+    assert attempts == [b"saved"]
+
+
+def test_async_write_deadline_and_byte_budget(lib, native_writer, s3_endpoint, monkeypatch):
+    from threading import Event
+
+    received, release = Event(), Event()
+
+    def stall(handler):
+        handler.rfile.read(int(handler.headers["Content-Length"]))
+        received.set()
+        release.wait(4)
+        handler.close_connection = True
+
+    monkeypatch.setattr(s3_endpoint.handler, "do_PUT", stall)
+    payload = b"x" * 48
+
+    def write(**kwargs):
+        return start(lib, "async_fs_write", native_writer, b"part", 4, payload, len(payload), None, **kwargs)
+
+    async def run():
+        op = write(timeout=1_000_000_000)
+        try:
+            assert await asyncio.to_thread(received.wait, 2)
+            assert not write(expected=12)
+            assert (await drained(lib, op))[0] == 13
+            another = write()
+            lib.fsspec_operation_cancel(another)
+            assert (await drained(lib, another))[0] == 15
+        finally:
+            release.set()
+
+    asyncio.run(run())

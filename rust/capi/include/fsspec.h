@@ -237,6 +237,32 @@ typedef struct fsspec_async_options {
 } fsspec_async_options;
 
 /**
+ * Opaque object validator. Both strings null means no validator in a result.
+ * Input strings are borrowed; result strings are owned by the result.
+ */
+typedef struct fsspec_validator {
+  struct fsspec_string scope;
+  struct fsspec_string value;
+} fsspec_validator;
+
+/**
+ * A Match condition requires a validator; Missing requires a null validator.
+ * Unknown kinds are invalid. A null condition pointer means unconditional I/O.
+ */
+typedef struct fsspec_condition {
+  uint32_t kind;
+  const struct fsspec_validator *validator;
+} fsspec_condition;
+
+/**
+ * Write options. Initialize struct_size to sizeof(fsspec_write_options).
+ */
+typedef struct fsspec_write_options {
+  size_t struct_size;
+  const struct fsspec_condition *condition;
+} fsspec_write_options;
+
+/**
  * Thread-safe nonblocking dispatch. Successful post takes the job and must run
  * or discard it exactly once, never inline on the submitting stack. Failed post
  * leaves ownership with libfsspec. release may run on any thread. Callbacks must
@@ -266,24 +292,6 @@ typedef struct fsspec_bytes {
 } fsspec_bytes;
 
 /**
- * Opaque object validator. Both strings null means no validator in a result.
- * Input strings are borrowed; result strings are owned by the result.
- */
-typedef struct fsspec_validator {
-  struct fsspec_string scope;
-  struct fsspec_string value;
-} fsspec_validator;
-
-/**
- * A Match condition requires a validator; Missing requires a null validator.
- * Unknown kinds are invalid. A null condition pointer means unconditional I/O.
- */
-typedef struct fsspec_condition {
-  uint32_t kind;
-  const struct fsspec_validator *validator;
-} fsspec_condition;
-
-/**
  * Read options. Initialize struct_size to sizeof(fsspec_read_options).
  * Null start/end are unbounded; offsets follow cat_file slicing semantics.
  */
@@ -301,14 +309,6 @@ typedef struct fsspec_read_result {
   struct fsspec_bytes data;
   struct fsspec_validator validator;
 } fsspec_read_result;
-
-/**
- * Write options. Initialize struct_size to sizeof(fsspec_write_options).
- */
-typedef struct fsspec_write_options {
-  size_t struct_size;
-  const struct fsspec_condition *condition;
-} fsspec_write_options;
 
 /**
  * Committed object's validator. Free with fsspec_write_result_free.
@@ -502,7 +502,7 @@ int32_t fsspec_async_context_create(const struct fsspec_async_context_options *o
                                     struct fsspec_async_error **out_error);
 
 /**
- * Construct a native read-only S3 filesystem on the managed runtime.
+ * Construct a native S3 filesystem on the managed runtime.
  * Null context selects default limits. Options match fsspec_s3_open.
  * No network I/O occurs here; outputs remain unchanged on failure.
  */
@@ -617,6 +617,22 @@ int32_t fsspec_async_fs_info(const struct fsspec_async_fs *value,
                              const struct fsspec_async_options *opts,
                              struct fsspec_operation **out,
                              struct fsspec_async_error **out_error);
+
+/**
+ * Copy the path and payload before returning. The operation returns Unit
+ * after publication. A timeout or cancellation cannot roll back a sent PUT.
+ * Native S3 accepts the same conditions as fsspec_fs_write. Existing foreign
+ * filesystem vtables remain read-only.
+ */
+int32_t fsspec_async_fs_write(const struct fsspec_async_fs *value,
+                              const char *path,
+                              size_t path_len,
+                              const uint8_t *data,
+                              size_t data_len,
+                              const struct fsspec_write_options *write,
+                              const struct fsspec_async_options *opts,
+                              struct fsspec_operation **out,
+                              struct fsspec_async_error **out_error);
 
 int32_t fsspec_async_fs_open_read(const struct fsspec_async_fs *value,
                                   const char *path,

@@ -1,7 +1,7 @@
 //! S3 filesystem backend using the `object_store` crate.
 //!
 //! Wraps an `object_store` S3 store to implement the [`FileSystem`] trait,
-//! providing a sync API via an embedded Tokio runtime.
+//! providing a sync API via the shared Tokio runtime.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -341,7 +341,7 @@ fn s3_builder(
 
 /// Sync S3 filesystem backed by an `object_store` S3 store.
 ///
-/// All async `object_store` calls are executed via an embedded tokio runtime.
+/// All async `object_store` calls are executed via the shared Tokio runtime.
 pub struct S3Fs {
     store: Arc<dyn ObjectStore>,
     write_store: Arc<dyn ObjectStore>,
@@ -385,13 +385,13 @@ impl S3Fs {
             .build()
             .map_err(|e| FsError::InvalidArgument(e.to_string()))?;
 
-        let rt = Runtime::new().map_err(|e| FsError::Other(e.to_string()))?;
+        let rt = crate::runtime::runtime()?.clone();
 
         Ok(Self {
             store: Arc::new(store),
             write_store: Arc::new(write_store),
             conditional_multipart,
-            rt: Arc::new(rt),
+            rt,
             bucket: cfg.bucket,
             range_permits: endpoint_range_permits(&endpoint),
             endpoint,
@@ -541,19 +541,56 @@ impl S3Fs {
         })
     }
 
-    fn resolve_create(
+    async fn write_at(
+        &self,
+        path: ObjectPath,
+        data: Bytes,
+        options: WriteOptions,
+    ) -> Result<WriteResult, OperationError> {
+        let conditional = options.condition.is_some();
+        let create = matches!(options.condition, Some(Condition::Missing));
+        let mode = match options.condition {
+            None => PutMode::Overwrite,
+            Some(Condition::Missing) => PutMode::Create,
+            Some(Condition::Match(validator)) => PutMode::Update(object_store::UpdateVersion {
+                e_tag: Some(self.match_etag(&path, &validator)?),
+                version: None,
+            }),
+        };
+        let payload = PutPayload::from(data.clone());
+        let result = match self.write_store.put_opts(&path, payload, mode.into()).await {
+            Ok(result) => result,
+            Err(error @ object_store::Error::Generic { .. }) => {
+                if create {
+                    return self.resolve_create(&path, &data, &error).await;
+                }
+                return Err(OperationError::Detailed {
+                    kind: ErrorKind::UnknownOutcome,
+                    message: error.to_string(),
+                    retry_safe: false,
+                });
+            }
+            Err(error) => return Err(operation_error(error, conditional)),
+        };
+        Ok(WriteResult {
+            validator: self.validator(&path, result.e_tag),
+        })
+    }
+
+    async fn resolve_create(
         &self,
         path: &ObjectPath,
         expected: &[u8],
         cause: &object_store::Error,
     ) -> Result<WriteResult, OperationError> {
         use sha2::{Digest, Sha256};
-        let resolved = self.rt.block_on(verify_create(
+        let resolved = verify_create(
             self.store.as_ref(),
             path,
             expected.len() as u64,
             Sha256::digest(expected).into(),
-        ));
+        )
+        .await;
         match resolved {
             Ok((true, etag)) => Ok(WriteResult {
                 validator: self.validator(path, etag),
@@ -740,37 +777,8 @@ impl FileSystem for S3Fs {
         options: WriteOptions,
     ) -> Result<WriteResult, OperationError> {
         let path = to_object_path(&self.strip_protocol(path));
-        let conditional = options.condition.is_some();
-        let create = matches!(options.condition, Some(Condition::Missing));
-        let mode = match options.condition {
-            None => PutMode::Overwrite,
-            Some(Condition::Missing) => PutMode::Create,
-            Some(Condition::Match(validator)) => PutMode::Update(object_store::UpdateVersion {
-                e_tag: Some(self.match_etag(&path, &validator)?),
-                version: None,
-            }),
-        };
-        let payload = PutPayload::from(Bytes::from(data.to_vec()));
-        let result = match self
-            .rt
-            .block_on(self.write_store.put_opts(&path, payload, mode.into()))
-        {
-            Ok(result) => result,
-            Err(error @ object_store::Error::Generic { .. }) => {
-                if create {
-                    return self.resolve_create(&path, data, &error);
-                }
-                return Err(OperationError::Detailed {
-                    kind: ErrorKind::UnknownOutcome,
-                    message: error.to_string(),
-                    retry_safe: false,
-                });
-            }
-            Err(error) => return Err(operation_error(error, conditional)),
-        };
-        Ok(WriteResult {
-            validator: self.validator(&path, result.e_tag),
-        })
+        self.rt
+            .block_on(self.write_at(path, Bytes::copy_from_slice(data), options))
     }
 
     fn read_ranges(
