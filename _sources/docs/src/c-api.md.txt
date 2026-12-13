@@ -30,6 +30,20 @@ The extension module adds two functions:
 | `fsspec_rs.fsspec_rs.linked_to_libfsspec()` | `True` when the extension uses `libfsspec`; `False` in Pyodide builds |
 | `fsspec_rs.fsspec_rs.protocols()`           | the protocols registered in the registry the extension uses, sorted   |
 
+## S3 credentials
+
+The native library enables `aws-profiles` by default. To build it without the AWS
+SDK, run `cargo build -p fsspec_capi --release --no-default-features` from `rust/`.
+Both builds export the same functions and use the same header. Static credentials
+and anonymous S3 access work in both. Without the feature, passing `profile` to
+`fsspec_s3_open`, `fsspec_async_s3_open` or the registry returns
+`FSSPEC_NOT_SUPPORTED`.
+
+Python wheels use the bundled library's credential support. A Python extension
+linked to an external `libfsspec` uses the features of that library. For a native
+direct build without the SDK, use `--no-default-features --features direct` on
+the Python Cargo package. The Emscripten build omits native S3.
+
 ## ABI version
 
 `FSSPEC_ABI_VERSION` is the version the header describes; `fsspec_abi_version()` returns

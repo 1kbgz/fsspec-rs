@@ -152,7 +152,7 @@
     <a href="#rust-interfaces">Rust interfaces</a>
   </li>
   <li class="fd-toc-item" data-depth="1">
-    <a href="#native-s3-reads">Native S3 reads</a>
+    <a href="#native-s3-reads-and-writes">Native S3 reads and writes</a>
   </li>
   <li class="fd-toc-item" data-depth="1">
     <a href="#operation-results">Operation results</a>
@@ -181,8 +181,8 @@
       <div class="fd-prose">
   <section class="tex2jax_ignore mathjax_ignore" id="async-i-o-and-execution-contexts">
 <h1>Async I/O and execution contexts<a class="headerlink" href="#async-i-o-and-execution-contexts" title="Link to this heading">¶</a></h1>
-<p>Async operation lifetimes, callback dispatch, read-only file/filesystem handles,
-shared limits, cleanup, and native S3 range streaming are implemented in Rust and
+<p>Async operation lifetimes, callback dispatch, file and filesystem handles,
+shared limits, cleanup, and native S3 range reads and writes are implemented in Rust and
 the C ABI. A public Python async filesystem wrapper remains future work.
 Existing synchronous interfaces and C vtables are unchanged.</p>
 <section id="rust-interfaces">
@@ -192,7 +192,7 @@ Existing synchronous interfaces and C vtables are unchanged.</p>
 also enable it. The core without default features still supports WASM.</p>
 <p><code class="docutils literal notranslate"><span class="pre">AsyncContext::new(Limits)</span></code> creates a shared admission and byte budget.
 <code class="docutils literal notranslate"><span class="pre">AsyncFile::new</span></code> and <code class="docutils literal notranslate"><span class="pre">AsyncFilesystem::new</span></code> register a provider and dispatcher in
-that context. Their <code class="docutils literal notranslate"><span class="pre">read</span></code>, <code class="docutils literal notranslate"><span class="pre">seek</span></code>, <code class="docutils literal notranslate"><span class="pre">info</span></code>, <code class="docutils literal notranslate"><span class="pre">open_read</span></code>, and <code class="docutils literal notranslate"><span class="pre">close</span></code> methods return
+that context. Their <code class="docutils literal notranslate"><span class="pre">read</span></code>, <code class="docutils literal notranslate"><span class="pre">seek</span></code>, <code class="docutils literal notranslate"><span class="pre">info</span></code>, <code class="docutils literal notranslate"><span class="pre">open_read</span></code>, <code class="docutils literal notranslate"><span class="pre">write</span></code>, and <code class="docutils literal notranslate"><span class="pre">close</span></code> methods return
 operations that can be awaited on any Rust executor. Paths are copied before
 start returns; providers borrow them only during their start callback.</p>
 <p><code class="docutils literal notranslate"><span class="pre">FileProvider</span></code> and <code class="docutils literal notranslate"><span class="pre">FilesystemProvider</span></code> expose nonblocking start callbacks. A
@@ -227,8 +227,8 @@ through <code class="docutils literal notranslate"><span class="pre">libfsspec</
 Its unsafe <code class="docutils literal notranslate"><span class="pre">from_raw</span></code> constructors take one owned handle reference; <code class="docutils literal notranslate"><span class="pre">into_raw</span></code>
 transfers one to C. The library and provider code must remain loaded through cleanup.</p>
 </section>
-<section id="native-s3-reads">
-<h2>Native S3 reads<a class="headerlink" href="#native-s3-reads" title="Link to this heading">¶</a></h2>
+<section id="native-s3-reads-and-writes">
+<h2>Native S3 reads and writes<a class="headerlink" href="#native-s3-reads-and-writes" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">AsyncFilesystem::s3(bucket,</span> <span class="pre">options,</span> <span class="pre">context)</span></code> constructs a native S3 client
 without registry lookup or network I/O. Options match <code class="docutils literal notranslate"><span class="pre">S3Fs::from_options</span></code>, including
 credentials, endpoint, region, timeouts, and retries. <code class="docutils literal notranslate"><span class="pre">fsspec_async_s3_open</span></code> exposes
@@ -260,8 +260,17 @@ cover headers and body consumption and are shared with synchronous range reads.<
 <p>Cancellation and deadlines abort pending native requests, including waiting for
 endpoint capacity or response data. Drain waits for the request future and its
 body buffers to be dropped. File/filesystem/context close uses the same cancellation
-and drain rules as foreign providers. Async writes and public Python wrappers are
-not implemented.</p>
+and drain rules as foreign providers.</p>
+<p><code class="docutils literal notranslate"><span class="pre">fs.write(path,</span> <span class="pre">data,</span> <span class="pre">options,</span> <span class="pre">timeout)</span></code> publishes one object and returns a
+unit operation. <code class="docutils literal notranslate"><span class="pre">WriteOptions</span></code> supports overwrite, <code class="docutils literal notranslate"><span class="pre">Missing</span></code>, and <code class="docutils literal notranslate"><span class="pre">Match</span></code>
+with a validator from a synchronous read of the same S3 object. The context
+reserves space for the path, payload and validator before copying the payload.
+Large objects must fit this budget. Use the synchronous multipart writer for
+larger uploads.</p>
+<p>The writer sends a single PUT. If a create response is lost, the client
+checks the stored size and SHA-256 before reporting success. An unresolved
+publication returns <code class="docutils literal notranslate"><span class="pre">UnknownOutcome</span></code>. Cancellation and timeouts can stop a
+wait after the service receives the request. Check the object before retrying.</p>
 </section>
 <section id="operation-results">
 <h2>Operation results<a class="headerlink" href="#operation-results" title="Link to this heading">¶</a></h2>
@@ -308,7 +317,7 @@ advertise native async support.</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_s3_open</span></code></p></td>
-<td><p>Construct native read-only S3 handles; null context selects defaults.</p></td>
+<td><p>Construct native S3 handles; null context selects defaults.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_context_create</span></code></p></td>
 <td><p>Construct a budget context; null options select defaults.</p></td>
@@ -316,43 +325,46 @@ advertise native async support.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_fs_from_vtable</span></code>, <code class="docutils literal notranslate"><span class="pre">fsspec_async_file_from_vtable</span></code></p></td>
 <td><p>Copy a versioned vtable and retain a required context and optional dispatcher. Null dispatcher selects managed dispatch.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_fs_open_read</span></code>, <code class="docutils literal notranslate"><span class="pre">fsspec_async_fs_info</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_fs_write</span></code></p></td>
+<td><p>Copy inputs, apply optional <code class="docutils literal notranslate"><span class="pre">fsspec_write_options</span></code> and start publication. Foreign vtables return NotSupported.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_fs_open_read</span></code>, <code class="docutils literal notranslate"><span class="pre">fsspec_async_fs_info</span></code></p></td>
 <td><p>Copy the path and start an operation.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_file_read</span></code>, <code class="docutils literal notranslate"><span class="pre">seek</span></code>, <code class="docutils literal notranslate"><span class="pre">info</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_file_read</span></code>, <code class="docutils literal notranslate"><span class="pre">seek</span></code>, <code class="docutils literal notranslate"><span class="pre">info</span></code></p></td>
 <td><p>Start cursor or metadata operations. Seek whence is 0 start, 1 current, 2 end; negative start offsets are invalid.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_file_close</span></code>, <code class="docutils literal notranslate"><span class="pre">fs_close</span></code>, <code class="docutils literal notranslate"><span class="pre">context_close</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_file_close</span></code>, <code class="docutils literal notranslate"><span class="pre">fs_close</span></code>, <code class="docutils literal notranslate"><span class="pre">context_close</span></code></p></td>
 <td><p>Start or join cleanup without consuming the handle. Control operations bypass data admission limits.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_operation_create</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_operation_create</span></code></p></td>
 <td><p>Construct an independent observer/producer pair without a context budget.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_operation_state</span></code>, <code class="docutils literal notranslate"><span class="pre">take</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_operation_state</span></code>, <code class="docutils literal notranslate"><span class="pre">take</span></code></p></td>
 <td><p>States: 0 pending, 1 ready, 2 taken. Transfer one owned result. Pending/taken is Invalid.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_operation_subscribe</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_operation_subscribe</span></code></p></td>
 <td><p>Install one notification, including after completion; null dispatcher uses managed dispatch.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_operation_cancel</span></code>, <code class="docutils literal notranslate"><span class="pre">is_quiescent</span></code>, <code class="docutils literal notranslate"><span class="pre">drain</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_operation_cancel</span></code>, <code class="docutils literal notranslate"><span class="pre">is_quiescent</span></code>, <code class="docutils literal notranslate"><span class="pre">drain</span></code></p></td>
 <td><p>Request cancellation, inspect producer cleanup, or return a unit operation waiting for complete drain.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_completion_on_cancel</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_completion_on_cancel</span></code></p></td>
 <td><p>Register one cancellation hook, including after cancellation occurred.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_completion_unit</span></code>, <code class="docutils literal notranslate"><span class="pre">bytes</span></code>, <code class="docutils literal notranslate"><span class="pre">info</span></code>, <code class="docutils literal notranslate"><span class="pre">file</span></code>, <code class="docutils literal notranslate"><span class="pre">position</span></code>, <code class="docutils literal notranslate"><span class="pre">error</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_completion_unit</span></code>, <code class="docutils literal notranslate"><span class="pre">bytes</span></code>, <code class="docutils literal notranslate"><span class="pre">info</span></code>, <code class="docutils literal notranslate"><span class="pre">file</span></code>, <code class="docutils literal notranslate"><span class="pre">position</span></code>, <code class="docutils literal notranslate"><span class="pre">error</span></code></p></td>
 <td><p>Complete and consume one producer reference, including late or invalid completion. Bytes, metadata, and error text are copied; file ownership transfers.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_result_kind</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_result_kind</span></code></p></td>
 <td><p>0 unit, 1 bytes, 2 info, 3 file, 4 position; <code class="docutils literal notranslate"><span class="pre">UINT32_MAX</span></code> error.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_result_error</span></code>, <code class="docutils literal notranslate"><span class="pre">bytes</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_result_error</span></code>, <code class="docutils literal notranslate"><span class="pre">bytes</span></code></p></td>
 <td><p>Borrow data until result free; never free those borrowed pointers.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_result_take_info</span></code>, <code class="docutils literal notranslate"><span class="pre">take_file</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_result_take_info</span></code>, <code class="docutils literal notranslate"><span class="pre">take_file</span></code></p></td>
 <td><p>Move payload out once and leave a unit result. Free metadata with <code class="docutils literal notranslate"><span class="pre">fsspec_file_info_free</span></code>; release files with <code class="docutils literal notranslate"><span class="pre">fsspec_async_file_release</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_result_position</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fsspec_async_result_position</span></code></p></td>
 <td><p>Copy a successful position value.</p></td>
 </tr>
 </tbody>
@@ -373,7 +385,7 @@ null; release/free of null is a no-op. Query functions require live nonnull hand
 <p>Native coordination, callback defaults, and deadlines share one lazy, process-owned
 Tokio runtime with the object-store bridge: two async workers and up to eight
 blocking workers. Constructing a context or file does not create a worker pool.
-Current synchronous <code class="docutils literal notranslate"><span class="pre">S3Fs</span></code> still has its existing runtime behavior.</p>
+Synchronous <code class="docutils literal notranslate"><span class="pre">S3Fs</span></code> clients also share the managed runtime.</p>
 <p>A foreign dispatcher schedules callback jobs on a caller-owned event loop. Python
 coroutines use that loop’s I/O facilities; Tokio futures need their native runtime
 and reactor. No Python loop object, Rust future, or Tokio handle crosses C. Finite
@@ -468,7 +480,7 @@ Rust tests cover retained producer leases, result capacities, cursor recovery, c
 retries, dispatcher rejection/discard, and safe futures through C. These fixtures
 are not a public Python async filesystem implementation.</p>
 <p>Native S3 fixtures cover HTTP ranges, validator changes, stalled response bodies,
-shared output/staging budgets, and cancellation cleanup. The ctypes fixture reads
+shared output/staging budgets, and cancellation cleanup. The ctypes fixture reads and writes
 S3 objects through the installed library from asyncio. Async scan integration and
 context-aware Python wrappers can now use these handles; live-store certification
 remains separate.</p>
@@ -517,7 +529,7 @@ and <a class="reference external" href="https://docs.rs/tokio/latest/tokio/runti
     <a href="#rust-interfaces">Rust interfaces</a>
   </li>
   <li class="fd-toc-item" data-depth="1">
-    <a href="#native-s3-reads">Native S3 reads</a>
+    <a href="#native-s3-reads-and-writes">Native S3 reads and writes</a>
   </li>
   <li class="fd-toc-item" data-depth="1">
     <a href="#operation-results">Operation results</a>

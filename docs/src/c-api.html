@@ -152,6 +152,9 @@
     <a href="#files">Files</a>
   </li>
   <li class="fd-toc-item" data-depth="1">
+    <a href="#s3-credentials">S3 credentials</a>
+  </li>
+  <li class="fd-toc-item" data-depth="1">
     <a href="#abi-version">ABI version</a>
   </li>
   <li class="fd-toc-item" data-depth="1">
@@ -266,6 +269,19 @@ same interface for Rust.</p>
 </tr>
 </tbody>
 </table>
+</section>
+<section id="s3-credentials">
+<h2>S3 credentials<a class="headerlink" href="#s3-credentials" title="Link to this heading">¶</a></h2>
+<p>The native library enables <code class="docutils literal notranslate"><span class="pre">aws-profiles</span></code> by default. To build it without the AWS
+SDK, run <code class="docutils literal notranslate"><span class="pre">cargo</span> <span class="pre">build</span> <span class="pre">-p</span> <span class="pre">fsspec_capi</span> <span class="pre">--release</span> <span class="pre">--no-default-features</span></code> from <code class="docutils literal notranslate"><span class="pre">rust/</span></code>.
+Both builds export the same functions and use the same header. Static credentials
+and anonymous S3 access work in both. Without the feature, passing <code class="docutils literal notranslate"><span class="pre">profile</span></code> to
+<code class="docutils literal notranslate"><span class="pre">fsspec_s3_open</span></code>, <code class="docutils literal notranslate"><span class="pre">fsspec_async_s3_open</span></code> or the registry returns
+<code class="docutils literal notranslate"><span class="pre">FSSPEC_NOT_SUPPORTED</span></code>.</p>
+<p>Python wheels use the bundled library’s credential support. A Python extension
+linked to an external <code class="docutils literal notranslate"><span class="pre">libfsspec</span></code> uses the features of that library. For a native
+direct build without the SDK, use <code class="docutils literal notranslate"><span class="pre">--no-default-features</span> <span class="pre">--features</span> <span class="pre">direct</span></code> on
+the Python Cargo package. The Emscripten build omits native S3.</p>
 </section>
 <section id="abi-version">
 <h2>ABI version<a class="headerlink" href="#abi-version" title="Link to this heading">¶</a></h2>
@@ -836,6 +852,9 @@ registry state.</p>
     </svg><ul class="fd-toc-list">
   <li class="fd-toc-item" data-depth="1">
     <a href="#files">Files</a>
+  </li>
+  <li class="fd-toc-item" data-depth="1">
+    <a href="#s3-credentials">S3 credentials</a>
   </li>
   <li class="fd-toc-item" data-depth="1">
     <a href="#abi-version">ABI version</a>

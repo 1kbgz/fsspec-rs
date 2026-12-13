@@ -1,14 +1,18 @@
 //! Run with `cargo run --example object_store_bridge --features object-store`.
-use std::sync::Arc;
+#[cfg(target_arch = "wasm32")]
+fn main() {}
 
-use bytes::Bytes;
-use fsspec_rs::{
-    object_store_bridge::{FileSystemStore, ObjectStoreFs},
-    FileSystem, MemoryFs,
-};
-use object_store::{memory::InMemory, path::Path, ObjectStoreExt};
-
+#[cfg(not(target_arch = "wasm32"))]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    use std::sync::Arc;
+
+    use bytes::Bytes;
+    use fsspec_rs::{
+        object_store_bridge::{FileSystemStore, ObjectStoreFs},
+        FileSystem, MemoryFs,
+    };
+    use object_store::{memory::InMemory, path::Path, ObjectStoreExt};
+
     let runtime = tokio::runtime::Runtime::new()?;
 
     // FileSystem-only backend: populate it, then keep the namespace immutable.

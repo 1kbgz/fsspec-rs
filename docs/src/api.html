@@ -1327,10 +1327,11 @@ pure-Python <code class="docutils literal notranslate"><span class="pre">s3fs.S3
 <li><p>Explicit keyword arguments (<code class="docutils literal notranslate"><span class="pre">key</span></code>, <code class="docutils literal notranslate"><span class="pre">secret</span></code>, <code class="docutils literal notranslate"><span class="pre">endpoint_url</span></code>, …)</p></li>
 <li><p>Values from <code class="docutils literal notranslate"><span class="pre">fsspec.config.conf[&quot;s3&quot;]</span></code> (populated from <code class="docutils literal notranslate"><span class="pre">FSSPEC_S3_*</span></code>
 environment variables)</p></li>
-<li><p>AWS environment credentials, then the instance-metadata provider.</p></li>
+<li><p>AWS environment credentials, then the AWS SDK chain for AWS endpoints.</p></li>
 </ol>
 </dd>
 </dl>
+<p>Use <code class="docutils literal notranslate"><span class="pre">profile</span></code> to select a named AWS profile instead of static credentials.</p>
 <p>Key, secret and optional token are selected together from one source.
 <code class="docutils literal notranslate"><span class="pre">client_options</span></code> accepts <code class="docutils literal notranslate"><span class="pre">connect_timeout</span></code> and <code class="docutils literal notranslate"><span class="pre">request_timeout</span></code> in
 seconds, <code class="docutils literal notranslate"><span class="pre">max_retries</span></code>, and <code class="docutils literal notranslate"><span class="pre">conditional_multipart</span></code> for endpoints supporting
@@ -1958,15 +1959,36 @@ enables or disables create-only multipart completion. Unknown keys and invalid v
 rejected. Omitted settings retain the backend defaults: 5 seconds to connect,
 30 seconds per request, and 10 retries. Typed writes always use zero retries;
 the setting applies to the general client used by reads and legacy operations.
-Request timeout is not an overall operation deadline.</p>
+The request timeout covers one HTTP attempt. Clients sharing an endpoint allow
+up to eight simultaneous requests, including streamed bodies. HTTP 429 and 503
+pause new requests across those clients for 100 ms or the numeric <code class="docutils literal notranslate"><span class="pre">Retry-After</span></code>
+delay, capped at 30 seconds. New connections shuffle resolved addresses.
+Interrupted reads with an ETag can resume within the configured retry limit.</p>
 <p>For <code class="docutils literal notranslate"><span class="pre">S3FileSystem</span></code>, explicit credentials take precedence over
 <code class="docutils literal notranslate"><span class="pre">fsspec.config.conf[&quot;s3&quot;]</span></code>, then AWS environment credentials. Each source supplies
 key, secret and optional token together; partial explicit credentials are errors.
 <code class="docutils literal notranslate"><span class="pre">RustS3Fs</span></code> uses explicit credentials or AWS environment values directly.
 <code class="docutils literal notranslate"><span class="pre">anon=True</span></code> ignores credentials. Region precedence is explicit, Python fsspec
 configuration where applicable, <code class="docutils literal notranslate"><span class="pre">AWS_REGION</span></code>, then <code class="docutils literal notranslate"><span class="pre">AWS_DEFAULT_REGION</span></code>.
-Custom endpoints are explicit; AWS endpoint environment variables are ignored.
-Profiles, SSO and <code class="docutils literal notranslate"><span class="pre">credential_process</span></code> are not supported.</p>
+Custom endpoints are explicit; AWS endpoint environment variables are ignored.</p>
+<p>To use a named AWS profile, pass <code class="docutils literal notranslate"><span class="pre">profile=&quot;analytics&quot;</span></code> to either constructor.
+A named profile takes precedence over environment keys. A missing profile fails
+on first use. Combining a profile with explicit keys, a token or <code class="docutils literal notranslate"><span class="pre">anon=True</span></code>
+raises an error. <code class="docutils literal notranslate"><span class="pre">S3FileSystem</span></code> also accepts <code class="docutils literal notranslate"><span class="pre">profile</span></code> in <code class="docutils literal notranslate"><span class="pre">fsspec.config.conf[&quot;s3&quot;]</span></code>.</p>
+<p>The bundled AWS SDK reads shared credentials and config files, including
+<code class="docutils literal notranslate"><span class="pre">credential_process</span></code> and existing SSO sessions. Sign in to SSO separately.
+Each client caches its credentials and refreshes temporary credentials within
+one minute of expiry. Reads and writes share the same provider.
+A profile region supplies the fallback after the region settings above.</p>
+<p>For AWS endpoints without explicit credentials, the SDK uses its default
+credential chain, including <code class="docutils literal notranslate"><span class="pre">AWS_PROFILE</span></code> and instance roles. Custom endpoints
+require an explicit profile to use shared profile credentials.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs</span><span class="w"> </span><span class="kn">import</span> <span class="n">S3FileSystem</span>
+
+<span class="n">aws</span> <span class="o">=</span> <span class="n">S3FileSystem</span><span class="p">(</span><span class="n">bucket</span><span class="o">=</span><span class="s2">"reports"</span><span class="p">,</span> <span class="n">profile</span><span class="o">=</span><span class="s2">"analytics"</span><span class="p">)</span>
+<span class="n">local</span> <span class="o">=</span> <span class="n">S3FileSystem</span><span class="p">(</span><span class="n">bucket</span><span class="o">=</span><span class="s2">"reports"</span><span class="p">,</span> <span class="n">endpoint_url</span><span class="o">=</span><span class="s2">"http://localhost:9000"</span><span class="p">,</span> <span class="n">profile</span><span class="o">=</span><span class="s2">"minio"</span><span class="p">)</span>
+</pre></div>
+</div>
 <p>Instance caches retain construction-time environment defaults. Explicit endpoint,
 credentials and client options distinguish configured instances. To select a
 new credential context in Python, pass the new credentials explicitly; bypassing

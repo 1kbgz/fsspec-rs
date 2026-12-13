@@ -465,8 +465,8 @@ ranges each receive their own output buffer.</p>
 <p>S3 reads metadata once, then pins data requests to its validator, including
 requests made without a caller-supplied Match. It rejects changed validators,
 response bounds or response lengths instead of returning partial results. All
-range-read calls and S3 instances using the same canonical endpoint share an
-additional cap of eight active requests, including metadata requests. Data-request
+clients using the same canonical S3 endpoint share a cap of eight active HTTP
+requests, including writes and metadata requests. Data-request
 permits remain held until their response bodies finish. The first request failure
 drops the operation’s remaining futures.</p>
 <p>The default implementation coalesces requests and reads them sequentially through
@@ -549,10 +549,9 @@ write, append, exclusive-create, and copy operations.</p>
 </section>
 <section id="browser-webassembly">
 <h2>Browser WebAssembly<a class="headerlink" href="#browser-webassembly" title="Link to this heading">¶</a></h2>
-<p>The core crate supports <code class="docutils literal notranslate"><span class="pre">wasm32-unknown-unknown</span></code> with <code class="docutils literal notranslate"><span class="pre">default-features</span> <span class="pre">=</span> <span class="pre">false</span></code>.
-The <code class="docutils literal notranslate"><span class="pre">async</span></code>, <code class="docutils literal notranslate"><span class="pre">object-store</span></code>, and <code class="docutils literal notranslate"><span class="pre">s3</span></code> features enable native runtime adapters and are
-not browser features. <code class="docutils literal notranslate"><span class="pre">AsyncFileSystem</span></code>, <code class="docutils literal notranslate"><span class="pre">AsyncFsFile</span></code>, and <code class="docutils literal notranslate"><span class="pre">IoFuture</span></code> are available
-without them. Browser backends use their own JavaScript executor, such as
+<p>The core crate supports <code class="docutils literal notranslate"><span class="pre">wasm32-unknown-unknown</span></code> with or without default features.
+On Wasm, Cargo skips the native S3, AWS SDK, Git, object store and Tokio
+dependencies. <code class="docutils literal notranslate"><span class="pre">AsyncFileSystem</span></code>, <code class="docutils literal notranslate"><span class="pre">AsyncFsFile</span></code> and <code class="docutils literal notranslate"><span class="pre">IoFuture</span></code> remain available. Browser backends use their own JavaScript executor, such as
 <code class="docutils literal notranslate"><span class="pre">wasm_bindgen_futures::spawn_local</span></code>, and await promises with <code class="docutils literal notranslate"><span class="pre">JsFuture</span></code>.</p>
 <p>On this target, filesystem factories, shared filesystems, files, cache callbacks,
 and I/O futures may own browser-local values. <code class="docutils literal notranslate"><span class="pre">platform::MaybeSend</span></code> and
@@ -585,13 +584,9 @@ ChromeDriver on <code class="docutils literal notranslate"><span class="pre">PAT
 <h2>S3Fs<a class="headerlink" href="#s3fs" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">S3Fs</span></code> wraps <code class="docutils literal notranslate"><span class="pre">object_store::aws::AmazonS3</span></code> and runs its async calls through an
 embedded Tokio runtime to implement the synchronous <code class="docutils literal notranslate"><span class="pre">FileSystem</span></code> trait.</p>
-<p><code class="docutils literal notranslate"><span class="pre">S3Fs</span></code> and the registry’s <code class="docutils literal notranslate"><span class="pre">s3</span></code> protocol come from the <code class="docutils literal notranslate"><span class="pre">s3</span></code> feature, which is on by
-default. With <code class="docutils literal notranslate"><span class="pre">default-features</span> <span class="pre">=</span> <span class="pre">false</span></code> the crate does not depend on <code class="docutils literal notranslate"><span class="pre">object_store</span></code> or
-Tokio and builds for <code class="docutils literal notranslate"><span class="pre">wasm32-unknown-unknown</span></code>:</p>
-<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[dependencies]</span>
-<span class="n">fsspec_rs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"0.2"</span><span class="p">,</span><span class="w"> </span><span class="n">default-features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">}</span>
-</pre></div>
-</div>
+<p>Native builds enable <code class="docutils literal notranslate"><span class="pre">s3</span></code> by default. This provides <code class="docutils literal notranslate"><span class="pre">S3Fs</span></code> and the registry’s
+<code class="docutils literal notranslate"><span class="pre">s3</span></code> protocol. Add <code class="docutils literal notranslate"><span class="pre">aws-profiles</span></code> to use named profiles. Use
+<code class="docutils literal notranslate"><span class="pre">default-features</span> <span class="pre">=</span> <span class="pre">false</span></code> for a core build without native backends.</p>
 <p><code class="docutils literal notranslate"><span class="pre">S3Config</span></code> supports:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">bucket</span></code></p></li>
@@ -606,14 +601,20 @@ Tokio and builds for <code class="docutils literal notranslate"><span class="pre
 <p>Plain HTTP is allowed automatically when <code class="docutils literal notranslate"><span class="pre">endpoint_url</span></code> starts with
 <code class="docutils literal notranslate"><span class="pre">http://</span></code>, which is useful for MinIO and LocalStack.</p>
 <p>Region precedence is explicit <code class="docutils literal notranslate"><span class="pre">region</span></code>, <code class="docutils literal notranslate"><span class="pre">AWS_REGION</span></code>, then <code class="docutils literal notranslate"><span class="pre">AWS_DEFAULT_REGION</span></code>;
-without any value the backend uses <code class="docutils literal notranslate"><span class="pre">us-east-1</span></code>. When no explicit credential field
+the backend then uses the profile region when available and defaults to <code class="docutils literal notranslate"><span class="pre">us-east-1</span></code>. When no explicit credential field
 is supplied, static credentials come from <code class="docutils literal notranslate"><span class="pre">AWS_ACCESS_KEY_ID</span></code>,
 <code class="docutils literal notranslate"><span class="pre">AWS_SECRET_ACCESS_KEY</span></code>, and optional <code class="docutils literal notranslate"><span class="pre">AWS_SESSION_TOKEN</span></code>. Key and secret are
 required together. Explicit credentials never inherit an environment token.
 Anonymous access ignores credential fields. Without static credentials, the
-existing instance-metadata provider remains available. Profiles, SSO and
-<code class="docutils literal notranslate"><span class="pre">credential_process</span></code> are not implemented. AWS endpoint environment variables
-are not imported; custom endpoints require <code class="docutils literal notranslate"><span class="pre">endpoint_url</span></code>.</p>
+existing instance-metadata provider remains available. Custom endpoints require
+<code class="docutils literal notranslate"><span class="pre">endpoint_url</span></code>.</p>
+<p>Enable the <code class="docutils literal notranslate"><span class="pre">aws-profiles</span></code> feature for the AWS SDK credential chain. The shared
+C library enables this feature. Set <code class="docutils literal notranslate"><span class="pre">S3ClientOptions::profile</span></code> or the registry
+option <code class="docutils literal notranslate"><span class="pre">profile</span></code> to select a named profile, including a <code class="docutils literal notranslate"><span class="pre">credential_process</span></code>
+or an existing SSO session. Named profiles override environment credentials and
+cannot be combined with explicit credentials or anonymous access. Custom
+endpoints require a named profile to load shared profile credentials. See
+<a class="reference internal" href="api.html#s3-configuration"><span class="std std-ref">S3 configuration</span></a> for refresh and precedence.</p>
 <p><code class="docutils literal notranslate"><span class="pre">S3Fs::with_client_options(config,</span> <span class="pre">S3ClientOptions)</span></code> accepts transport overrides.
 Construct the non-exhaustive options with <code class="docutils literal notranslate"><span class="pre">Default</span></code>, then assign the fields you need.</p>
 <div class="highlight-rust notranslate"><div class="highlight"><pre><span></span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fsspec_rs</span><span class="p">::</span><span class="n">S3ClientOptions</span><span class="p">::</span><span class="n">default</span><span class="p">();</span>
@@ -713,7 +714,7 @@ replaces its factory and drops its cached instances.</p>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">s3</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">S3Fs</span></code>, one instance per bucket</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">key</span></code>, <code class="docutils literal notranslate"><span class="pre">secret</span></code>, <code class="docutils literal notranslate"><span class="pre">token</span></code>, <code class="docutils literal notranslate"><span class="pre">endpoint_url</span></code>, <code class="docutils literal notranslate"><span class="pre">region</span></code>, <code class="docutils literal notranslate"><span class="pre">anon</span></code>, <code class="docutils literal notranslate"><span class="pre">virtual_hosted_style_request</span></code>, <code class="docutils literal notranslate"><span class="pre">connect_timeout</span></code>, <code class="docutils literal notranslate"><span class="pre">request_timeout</span></code>, <code class="docutils literal notranslate"><span class="pre">max_retries</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">key</span></code>, <code class="docutils literal notranslate"><span class="pre">secret</span></code>, <code class="docutils literal notranslate"><span class="pre">token</span></code>, <code class="docutils literal notranslate"><span class="pre">profile</span></code>, <code class="docutils literal notranslate"><span class="pre">endpoint_url</span></code>, <code class="docutils literal notranslate"><span class="pre">region</span></code>, <code class="docutils literal notranslate"><span class="pre">anon</span></code>, <code class="docutils literal notranslate"><span class="pre">virtual_hosted_style_request</span></code>, <code class="docutils literal notranslate"><span class="pre">connect_timeout</span></code>, <code class="docutils literal notranslate"><span class="pre">request_timeout</span></code>, <code class="docutils literal notranslate"><span class="pre">max_retries</span></code></p></td>
 </tr>
 </tbody>
 </table>

@@ -587,7 +587,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">      1. Explicit keyword arguments (``key``, ``secret``, ``endpoint_url``, …)</span>
 <span class="sd">      2. Values from ``fsspec.config.conf["s3"]`` (populated from ``FSSPEC_S3_*``</span>
 <span class="sd">         environment variables)</span>
-<span class="sd">      3. AWS environment credentials, then the instance-metadata provider.</span>
+<span class="sd">      3. AWS environment credentials, then the AWS SDK chain for AWS endpoints.</span>
+
+<span class="sd">    Use ``profile`` to select a named AWS profile instead of static credentials.</span>
 
 <span class="sd">    Key, secret and optional token are selected together from one source.</span>
 <span class="sd">    ``client_options`` accepts ``connect_timeout`` and ``request_timeout`` in</span>
@@ -642,6 +644,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">anon</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">client_kwargs</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">client_options</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">**</span><span class="n">storage_options</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">**</span><span class="n">storage_options</span><span class="p">)</span>
@@ -650,7 +653,9 @@ window.runMermaid = runMermaid;</script>
 
         <span class="c1"># Merge from fsspec.config.conf (populated by FSSPEC_S3_* env vars)</span>
         <span class="n">s3_conf</span> <span class="o">=</span> <span class="n">conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"s3"</span><span class="p">,</span> <span class="p">{})</span>
-        <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">secret</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">token</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">profile</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">secret</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">token</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">anon</span><span class="p">:</span>
+                <span class="n">profile</span> <span class="o">=</span> <span class="n">s3_conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"profile"</span><span class="p">)</span>
             <span class="n">key</span> <span class="o">=</span> <span class="n">s3_conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"key"</span><span class="p">)</span>
             <span class="n">secret</span> <span class="o">=</span> <span class="n">s3_conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"secret"</span><span class="p">)</span>
             <span class="n">token</span> <span class="o">=</span> <span class="n">s3_conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"token"</span><span class="p">)</span>
@@ -670,6 +675,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">token</span><span class="o">=</span><span class="n">token</span><span class="p">,</span>
             <span class="n">anon</span><span class="o">=</span><span class="n">anon</span><span class="p">,</span>
             <span class="n">client_options</span><span class="o">=</span><span class="n">client_options</span><span class="p">,</span>
+            <span class="n">profile</span><span class="o">=</span><span class="n">profile</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">bucket</span> <span class="o">=</span> <span class="n">bucket</span>
 

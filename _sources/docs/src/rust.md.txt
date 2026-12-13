@@ -192,8 +192,8 @@ ranges each receive their own output buffer.
 S3 reads metadata once, then pins data requests to its validator, including
 requests made without a caller-supplied Match. It rejects changed validators,
 response bounds or response lengths instead of returning partial results. All
-range-read calls and S3 instances using the same canonical endpoint share an
-additional cap of eight active requests, including metadata requests. Data-request
+clients using the same canonical S3 endpoint share a cap of eight active HTTP
+requests, including writes and metadata requests. Data-request
 permits remain held until their response bodies finish. The first request failure
 drops the operation's remaining futures.
 
@@ -286,10 +286,9 @@ write, append, exclusive-create, and copy operations.
 
 ## Browser WebAssembly
 
-The core crate supports `wasm32-unknown-unknown` with `default-features = false`.
-The `async`, `object-store`, and `s3` features enable native runtime adapters and are
-not browser features. `AsyncFileSystem`, `AsyncFsFile`, and `IoFuture` are available
-without them. Browser backends use their own JavaScript executor, such as
+The core crate supports `wasm32-unknown-unknown` with or without default features.
+On Wasm, Cargo skips the native S3, AWS SDK, Git, object store and Tokio
+dependencies. `AsyncFileSystem`, `AsyncFsFile` and `IoFuture` remain available. Browser backends use their own JavaScript executor, such as
 `wasm_bindgen_futures::spawn_local`, and await promises with `JsFuture`.
 
 On this target, filesystem factories, shared filesystems, files, cache callbacks,
@@ -328,14 +327,9 @@ ChromeDriver on `PATH`, or a `CHROMEDRIVER` path. Both targets install the
 `S3Fs` wraps `object_store::aws::AmazonS3` and runs its async calls through an
 embedded Tokio runtime to implement the synchronous `FileSystem` trait.
 
-`S3Fs` and the registry's `s3` protocol come from the `s3` feature, which is on by
-default. With `default-features = false` the crate does not depend on `object_store` or
-Tokio and builds for `wasm32-unknown-unknown`:
-
-```toml
-[dependencies]
-fsspec_rs = { version = "0.2", default-features = false }
-```
+Native builds enable `s3` by default. This provides `S3Fs` and the registry's
+`s3` protocol. Add `aws-profiles` to use named profiles. Use
+`default-features = false` for a core build without native backends.
 
 `S3Config` supports:
 
@@ -352,14 +346,21 @@ Plain HTTP is allowed automatically when `endpoint_url` starts with
 `http://`, which is useful for MinIO and LocalStack.
 
 Region precedence is explicit `region`, `AWS_REGION`, then `AWS_DEFAULT_REGION`;
-without any value the backend uses `us-east-1`. When no explicit credential field
+the backend then uses the profile region when available and defaults to `us-east-1`. When no explicit credential field
 is supplied, static credentials come from `AWS_ACCESS_KEY_ID`,
 `AWS_SECRET_ACCESS_KEY`, and optional `AWS_SESSION_TOKEN`. Key and secret are
 required together. Explicit credentials never inherit an environment token.
 Anonymous access ignores credential fields. Without static credentials, the
-existing instance-metadata provider remains available. Profiles, SSO and
-`credential_process` are not implemented. AWS endpoint environment variables
-are not imported; custom endpoints require `endpoint_url`.
+existing instance-metadata provider remains available. Custom endpoints require
+`endpoint_url`.
+
+Enable the `aws-profiles` feature for the AWS SDK credential chain. The shared
+C library enables this feature. Set `S3ClientOptions::profile` or the registry
+option `profile` to select a named profile, including a `credential_process`
+or an existing SSO session. Named profiles override environment credentials and
+cannot be combined with explicit credentials or anonymous access. Custom
+endpoints require a named profile to load shared profile credentials. See
+[S3 configuration](api.md#s3-configuration) for refresh and precedence.
 
 `S3Fs::with_client_options(config, S3ClientOptions)` accepts transport overrides.
 Construct the non-exhaustive options with `Default`, then assign the fields you need.
@@ -428,11 +429,11 @@ replaces its factory and drops its cached instances.
 
 `FilesystemRegistry::default()` registers:
 
-| Protocol        | Filesystem                      | Options                                                                                                                                         |
-| --------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `file`, `local` | `LocalFs`                       | `auto_mkdir`                                                                                                                                    |
-| `memory`        | `MemoryFs`, one per process     | none                                                                                                                                            |
-| `s3`            | `S3Fs`, one instance per bucket | `key`, `secret`, `token`, `endpoint_url`, `region`, `anon`, `virtual_hosted_style_request`, `connect_timeout`, `request_timeout`, `max_retries` |
+| Protocol        | Filesystem                      | Options                                                                                                                                                    |
+| --------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file`, `local` | `LocalFs`                       | `auto_mkdir`                                                                                                                                               |
+| `memory`        | `MemoryFs`, one per process     | none                                                                                                                                                       |
+| `s3`            | `S3Fs`, one instance per bucket | `key`, `secret`, `token`, `profile`, `endpoint_url`, `region`, `anon`, `virtual_hosted_style_request`, `connect_timeout`, `request_timeout`, `max_retries` |
 
 Registry and C options encode timeouts as finite positive seconds and `max_retries`
 as a nonnegative integer, all supplied as strings. Unknown options are rejected. Boolean options accept `true`, `false`, `1`, and `0`.

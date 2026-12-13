@@ -349,13 +349,13 @@ no-ops.</p>
 <h3>Credentials and endpoints<a class="headerlink" href="#credentials-and-endpoints" title="Link to this heading">¶</a></h3>
 <p>Credential resolution follows this order:</p>
 <ol class="arabic simple">
-<li><p>Explicit constructor arguments: <code class="docutils literal notranslate"><span class="pre">key</span></code>, <code class="docutils literal notranslate"><span class="pre">secret</span></code>, <code class="docutils literal notranslate"><span class="pre">token</span></code>, <code class="docutils literal notranslate"><span class="pre">region</span></code>,
+<li><p>Explicit constructor arguments: <code class="docutils literal notranslate"><span class="pre">key</span></code>, <code class="docutils literal notranslate"><span class="pre">secret</span></code>, <code class="docutils literal notranslate"><span class="pre">token</span></code>, <code class="docutils literal notranslate"><span class="pre">profile</span></code>, <code class="docutils literal notranslate"><span class="pre">region</span></code>,
 <code class="docutils literal notranslate"><span class="pre">endpoint_url</span></code>, and <code class="docutils literal notranslate"><span class="pre">anon</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">fsspec.config.conf[&quot;s3&quot;]</span></code>, including values populated from fsspec config
 environment variables</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">object_store</span></code>’s own AWS credential chain, such as environment variables,
-profiles, and instance or task roles</p></li>
+<li><p>AWS environment credentials, then the SDK credential chain for AWS endpoints</p></li>
 </ol>
+<p>See <a class="reference internal" href="api.html#s3-configuration"><span class="std std-ref">S3 configuration</span></a> for named profiles and SSO.</p>
 <p><code class="docutils literal notranslate"><span class="pre">client_kwargs={&quot;endpoint_url&quot;:</span> <span class="pre">...}</span></code> is accepted for compatibility with s3fs.
 The Rust backend allows plain HTTP when the endpoint starts with <code class="docutils literal notranslate"><span class="pre">http://</span></code>,
 as used by local S3-compatible services.</p>
