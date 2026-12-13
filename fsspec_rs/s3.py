@@ -22,7 +22,9 @@ class S3FileSystem(FileSystem):
       1. Explicit keyword arguments (``key``, ``secret``, ``endpoint_url``, …)
       2. Values from ``fsspec.config.conf["s3"]`` (populated from ``FSSPEC_S3_*``
          environment variables)
-      3. AWS environment credentials, then the instance-metadata provider.
+      3. AWS environment credentials, then the AWS SDK chain for AWS endpoints.
+
+    Use ``profile`` to select a named AWS profile instead of static credentials.
 
     Key, secret and optional token are selected together from one source.
     ``client_options`` accepts ``connect_timeout`` and ``request_timeout`` in
@@ -74,6 +76,7 @@ class S3FileSystem(FileSystem):
         anon: bool = False,
         client_kwargs: dict | None = None,
         client_options: dict | None = None,
+        profile: str | None = None,
         **storage_options,
     ):
         super().__init__(**storage_options)
@@ -82,7 +85,9 @@ class S3FileSystem(FileSystem):
 
         # Merge from fsspec.config.conf (populated by FSSPEC_S3_* env vars)
         s3_conf = conf.get("s3", {})
-        if key is None and secret is None and token is None:
+        if profile is None and key is None and secret is None and token is None:
+            if not anon:
+                profile = s3_conf.get("profile")
             key = s3_conf.get("key")
             secret = s3_conf.get("secret")
             token = s3_conf.get("token")
@@ -102,6 +107,7 @@ class S3FileSystem(FileSystem):
             token=token,
             anon=anon,
             client_options=client_options,
+            profile=profile,
         )
         self.bucket = bucket
 

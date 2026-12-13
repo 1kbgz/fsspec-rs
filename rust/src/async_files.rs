@@ -1,4 +1,4 @@
-//! Read-only async handles, shared limits, and drainable provider cleanup.
+//! Async handles, shared limits, and drainable provider cleanup.
 use std::collections::BTreeMap;
 use std::io::SeekFrom;
 use std::sync::{
@@ -49,6 +49,19 @@ pub trait FileProvider: Send + Sync + 'static {
 pub trait FilesystemProvider: Send + Sync + 'static {
     fn info(&self, path: &str, completion: Completion);
     fn open_read(&self, path: &str, completion: Completion);
+    /// Publish a complete object. Complete with Unit only after publication.
+    fn write(
+        &self,
+        _path: &str,
+        _data: Vec<u8>,
+        _options: crate::WriteOptions,
+        completion: Completion,
+    ) {
+        completion.complete(Err(error(
+            ErrorKind::NotSupported,
+            "async writes unsupported",
+        )));
+    }
     fn close(&self, completion: Completion) {
         completion.complete(Ok(Value::Unit));
     }
@@ -673,6 +686,42 @@ impl AsyncFilesystem {
     pub fn info(&self, path: &str, timeout: Option<Duration>) -> Result<Operation> {
         self.path_operation(path, timeout, false)
     }
+    /// Copy a single object into the context budget before dispatch. Completion
+    /// returns Unit. Cancellation after submission cannot undo publication.
+    pub fn write(
+        &self,
+        path: &str,
+        data: &[u8],
+        options: crate::WriteOptions,
+        timeout: Option<Duration>,
+    ) -> Result<Operation> {
+        let validator = match &options.condition {
+            Some(crate::Condition::Match(v)) => {
+                v.scope.capacity().saturating_add(v.value.capacity())
+            }
+            _ => 0,
+        };
+        let bytes = path
+            .len()
+            .saturating_add(data.len())
+            .saturating_add(validator);
+        let reserved = self.0 .0.context.reserve(bytes)?;
+        let path = path.to_owned();
+        let data = data.to_vec();
+        self.0 .0.start(
+            Kind::Unit,
+            0,
+            timeout,
+            None,
+            Some(reserved),
+            move |provider, completion| {
+                if let Provider::Filesystem(provider) = provider {
+                    provider.write(&path, data, options, completion);
+                }
+            },
+        )
+    }
+
     pub fn open_read(&self, path: &str, timeout: Option<Duration>) -> Result<Operation> {
         self.path_operation(path, timeout, true)
     }

@@ -8,13 +8,16 @@ mod git;
 mod io;
 mod local;
 mod memory;
+#[cfg(not(target_arch = "wasm32"))]
 mod objects;
+#[cfg(not(target_arch = "wasm32"))]
 mod s3;
 mod types;
 mod wrapper;
 
 pub use local::{RustLocalFile, RustLocalFs};
 pub use memory::{RustMemoryFile, RustMemoryFs};
+#[cfg(not(target_arch = "wasm32"))]
 pub use s3::{RustS3File, RustS3Fs};
 pub use types::{PyFileInfo, PyFileType};
 
@@ -52,10 +55,12 @@ fn fsspec_rs(py: Python, m: &Bound<PyModule>) -> PyResult<()> {
     m.add_class::<RustMemoryFs>()?;
     m.add_class::<RustMemoryFile>()?;
 
-    // S3 filesystem
-    m.add_class::<RustS3Fs>()?;
-    m.add_class::<objects::RustS3ObjectStore>()?;
-    m.add_class::<RustS3File>()?;
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        m.add_class::<RustS3Fs>()?;
+        m.add_class::<objects::RustS3ObjectStore>()?;
+        m.add_class::<RustS3File>()?;
+    }
 
     // Add error types as module attributes
     let errors = PyDict::new(py);

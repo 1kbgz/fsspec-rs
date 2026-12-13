@@ -308,6 +308,7 @@ class RustS3Fs:
         anon: bool = False,
         client_kwargs: dict[str, Any] | None = None,
         client_options: dict[str, float | int] | None = None,
+        profile: str | None = None,
     ) -> None: ...
     @property
     def bucket(self) -> str: ...

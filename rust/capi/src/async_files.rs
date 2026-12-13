@@ -81,7 +81,7 @@ pub unsafe extern "C" fn fsspec_async_context_create(
     })
 }
 
-/// Construct a native read-only S3 filesystem on the managed runtime.
+/// Construct a native S3 filesystem on the managed runtime.
 /// Null context selects default limits. Options match fsspec_s3_open.
 /// No network I/O occurs here; outputs remain unchanged on failure.
 #[no_mangle]
@@ -536,6 +536,32 @@ pub unsafe extern "C" fn fsspec_async_fs_info(
 ) -> i32 {
     start(out, out_error, || {
         handle::<AsyncFilesystem, _>(value)?.info(string(path, path_len)?, options(opts)?)
+    })
+}
+
+/// Copy the path and payload before returning. The operation returns Unit
+/// after publication. A timeout or cancellation cannot roll back a sent PUT.
+/// Native S3 accepts the same conditions as fsspec_fs_write. Existing foreign
+/// filesystem vtables remain read-only.
+#[no_mangle]
+pub unsafe extern "C" fn fsspec_async_fs_write(
+    value: *const fsspec_async_fs,
+    path: *const c_char,
+    path_len: usize,
+    data: *const u8,
+    data_len: usize,
+    write: *const fsspec_write_options,
+    opts: *const fsspec_async_options,
+    out: *mut *mut fsspec_operation,
+    out_error: *mut *mut fsspec_async_error,
+) -> i32 {
+    start(out, out_error, || {
+        handle::<AsyncFilesystem, _>(value)?.write(
+            string(path, path_len)?,
+            bytes(data, data_len)?,
+            fsspec_sys::operations::write_options(write)?,
+            options(opts)?,
+        )
     })
 }
 

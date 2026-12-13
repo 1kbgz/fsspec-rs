@@ -81,8 +81,15 @@ jobs:
         run: make checks
         if: matrix.platform.name == 'ubuntu-24.04'
 
+      - name: Test libfsspec without AWS profiles
+        run: cargo test --manifest-path rust/Cargo.toml -p fsspec_capi --no-default-features
+        if: matrix.platform.name == 'ubuntu-24.04'
+
       - name: Check and test WebAssembly build
-        run: make -C rust check-wasm test-wasm
+        run: |
+          make -C rust check-wasm test-wasm
+          rustup target add wasm32-unknown-emscripten
+          PYO3_CROSS=1 PYO3_CROSS_PYTHON_VERSION=3.13 PYO3_BUILD_EXTENSION_MODULE=1 cargo check --target wasm32-unknown-emscripten
         if: matrix.platform.name == 'ubuntu-24.04'
 
       - name: Build

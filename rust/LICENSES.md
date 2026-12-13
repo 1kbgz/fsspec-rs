@@ -2,8 +2,8 @@
 
 The hatch-rs build hook uses `license-overrides.json` to supply license texts
 that cargo-bundle-licenses 4.2.0 cannot discover. The file contains `r-efi`
-6.0.0, `jni` 0.22.4, `jni-macros` 0.22.4, `jni-sys-macros` 0.4.1, and
-`rustls-platform-verifier-android` 0.2.0, matched by package name, version, and
+6.0.0, `jni` 0.22.4, `jni-macros` 0.22.4, `jni-sys-macros` 0.4.1,
+`rustls-platform-verifier-android` 0.2.0, `base64-simd` 0.8.0 and `vsimd` 0.8.0, matched by package name, version, and
 license identifier.
 Other dependencies are collected from their source distributions at build time.
 
@@ -39,6 +39,10 @@ and publish no license files. Their overrides use the repository's
 - [rustls-platform-verifier-android 0.2.0](https://github.com/rustls/rustls-platform-verifier/tree/252e25161a91af476cbea620e29d277592d27ec7),
   SHA-256 `1c7cf76689c837a68ed8d704994e52a0f2940c087958f860d17f3186afbdcc0c` (MIT) and
   `c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4` (Apache).
+
+The `base64-simd` and `vsimd` 0.8.0 crates share the
+[upstream MIT license](https://github.com/Nugine/simd/blob/d74c030d9dc4f3cae02146d1f497ff62726ef09a/LICENSE),
+SHA-256 `71674605ec4c087fe9eb534e3e4f9e26eb2e4aabcd76a29fd156c6a844d44b3d`.
 
 The source distribution includes these overrides so wheels rebuilt from it
 use the same inputs. The wheel includes the resulting bundle, not the override

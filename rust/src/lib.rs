@@ -7,15 +7,15 @@
 //! in pure Rust, with the same "implement a few primitives, get everything
 //! else for free" design pattern as fsspec.
 
-#[cfg(feature = "async")]
+#[cfg(all(feature = "async", not(target_arch = "wasm32")))]
 pub mod async_files;
-#[cfg(feature = "async")]
+#[cfg(all(feature = "async", not(target_arch = "wasm32")))]
 pub mod async_io;
 pub mod buffered;
 pub mod caching;
 pub mod error;
 pub mod file;
-#[cfg(feature = "object-store")]
+#[cfg(all(feature = "object-store", not(target_arch = "wasm32")))]
 pub mod object_store_bridge;
 pub mod platform;
 pub mod registry;
@@ -30,24 +30,24 @@ pub use git::GitFs;
 mod local;
 mod memory;
 mod ranges;
-#[cfg(feature = "async")]
+#[cfg(all(feature = "async", not(target_arch = "wasm32")))]
 mod runtime;
-#[cfg(feature = "s3")]
+#[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
 mod s3;
-#[cfg(feature = "s3")]
+#[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
 mod s3_http;
 
 #[cfg(test)]
 mod cache_tests;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod local_tests;
 #[cfg(test)]
 mod memory_tests;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod registry_tests;
-#[cfg(all(test, feature = "s3"))]
+#[cfg(all(test, feature = "s3", not(target_arch = "wasm32")))]
 mod s3_range_tests;
-#[cfg(all(test, feature = "s3"))]
+#[cfg(all(test, feature = "s3", not(target_arch = "wasm32")))]
 mod s3_tests;
 #[cfg(test)]
 mod tests;
@@ -68,7 +68,7 @@ pub use registry::{
     url_to_fs, FilesystemFactory, FilesystemRegistry, FsOptions, RegistryHooks, SharedFileSystem,
     DEFAULT_FILESYSTEMS,
 };
-#[cfg(feature = "s3")]
+#[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
 pub use s3::{S3ClientOptions, S3Config, S3File, S3Fs, S3ObjectReader};
 pub use types::{
     ByteRange, Condition, DuResult, FileInfo, FileType, IoCapabilities, OpenMode, OpenOptions,

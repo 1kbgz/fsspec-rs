@@ -1,4 +1,4 @@
-//! Native read-only S3 providers for managed async handles.
+//! Native S3 providers for managed async handles.
 use super::*;
 use crate::async_files::{
     info_bytes, AsyncContext, AsyncFile, AsyncFilesystem, FileProvider, FilesystemProvider,
@@ -14,21 +14,15 @@ use std::future::Future;
 type Result<T> = std::result::Result<T, OperationError>;
 
 impl AsyncFilesystem {
-    /// Open a read-only native S3 client on the shared managed runtime.
+    /// Open a native S3 client on the shared managed runtime.
     /// Options match S3Fs::from_options. Metadata addresses objects, not inferred directories.
     pub fn s3(bucket: &str, options: &crate::FsOptions, context: &AsyncContext) -> Result<Self> {
-        let (config, options) = crate::registry::s3_options(bucket, options)?;
-        let (config, builder, endpoint) = s3_builder(config, options)?;
-        let store = builder
-            .build()
-            .map_err(|e| FsError::InvalidArgument(e.to_string()))?;
+        let fs = Arc::new(S3Fs::from_options(bucket, options)?);
         Self::new(
             context,
             Arc::new(ManagedDispatcher),
             Arc::new(NativeFilesystem {
-                store: Arc::new(store),
-                bucket: config.bucket,
-                permits: endpoint_range_permits(&endpoint),
+                fs,
                 context: context.clone(),
             }),
         )
@@ -73,39 +67,44 @@ fn metadata(meta: &ObjectMeta, name: &str) -> FileInfo {
 }
 
 struct NativeFilesystem {
-    store: Arc<dyn ObjectStore>,
-    bucket: String,
-    permits: Arc<Semaphore>,
+    fs: Arc<S3Fs>,
     context: AsyncContext,
 }
 impl NativeFilesystem {
     fn path(&self, path: &str) -> Result<ObjectPath> {
-        let prefix = format!("{}/", self.bucket);
+        let prefix = format!("{}/", self.fs.bucket);
         let key = if let Some(path) = path.strip_prefix("s3://") {
             path.strip_prefix(&prefix)
                 .ok_or_else(|| error(ErrorKind::Invalid, "S3 URL belongs to another bucket"))?
         } else {
             path.strip_prefix(&prefix).unwrap_or(path)
         };
-        if normalise_key(key).is_empty() || path == self.bucket {
+        if normalise_key(key).is_empty() || path == self.fs.bucket {
             return Err(error(ErrorKind::Invalid, "expected an S3 object path"));
         }
         Ok(to_object_path(key))
     }
 }
 impl FilesystemProvider for NativeFilesystem {
+    fn write(&self, path: &str, data: Vec<u8>, options: WriteOptions, completion: Completion) {
+        let path = match self.path(path) {
+            Ok(path) => path,
+            Err(e) => return completion.complete(Err(e)),
+        };
+        let fs = self.fs.clone();
+        spawn(completion, async move {
+            fs.write_at(path, data.into(), options).await?;
+            Ok(Value::Unit)
+        });
+    }
+
     fn info(&self, path: &str, completion: Completion) {
         let path = match self.path(path) {
             Ok(path) => path,
             Err(e) => return completion.complete(Err(e)),
         };
-        let store = self.store.clone();
-        let permits = self.permits.clone();
+        let store = self.fs.store.clone();
         spawn(completion, async move {
-            let _permit = permits
-                .acquire()
-                .await
-                .expect("endpoint semaphore remains open");
             let meta = store
                 .head(&path)
                 .await
@@ -118,14 +117,9 @@ impl FilesystemProvider for NativeFilesystem {
             Ok(path) => path,
             Err(e) => return completion.complete(Err(e)),
         };
-        let store = self.store.clone();
-        let permits = self.permits.clone();
+        let store = self.fs.store.clone();
         let context = self.context.clone();
         spawn(completion, async move {
-            let _permit = permits
-                .acquire()
-                .await
-                .expect("endpoint semaphore remains open");
             let meta = store
                 .head(&path)
                 .await
@@ -147,7 +141,6 @@ impl FilesystemProvider for NativeFilesystem {
                 path,
                 etag,
                 info,
-                permits: permits.clone(),
                 position: Arc::new(Mutex::new(0)),
             };
             Ok(Value::File(AsyncFile::new(
@@ -164,7 +157,6 @@ struct NativeFile {
     path: ObjectPath,
     etag: String,
     info: FileInfo,
-    permits: Arc<Semaphore>,
     position: Arc<Mutex<u64>>,
 }
 impl FileProvider for NativeFile {
@@ -183,13 +175,8 @@ impl FileProvider for NativeFile {
         let store = self.store.clone();
         let path = self.path.clone();
         let etag = self.etag.clone();
-        let permits = self.permits.clone();
         let position = self.position.clone();
         spawn(completion, async move {
-            let _permit = permits
-                .acquire()
-                .await
-                .expect("endpoint semaphore remains open");
             let result = store
                 .get_opts(
                     &path,

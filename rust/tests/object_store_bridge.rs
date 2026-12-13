@@ -1,4 +1,4 @@
-#![cfg(feature = "object-store")]
+#![cfg(all(feature = "object-store", not(target_arch = "wasm32")))]
 
 use std::io::{Read, Seek, SeekFrom};
 use std::sync::{

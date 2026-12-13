@@ -1,7 +1,7 @@
 # Async I/O and execution contexts
 
-Async operation lifetimes, callback dispatch, read-only file/filesystem handles,
-shared limits, cleanup, and native S3 range streaming are implemented in Rust and
+Async operation lifetimes, callback dispatch, file and filesystem handles,
+shared limits, cleanup, and native S3 range reads and writes are implemented in Rust and
 the C ABI. A public Python async filesystem wrapper remains future work.
 Existing synchronous interfaces and C vtables are unchanged.
 
@@ -13,7 +13,7 @@ also enable it. The core without default features still supports WASM.
 
 `AsyncContext::new(Limits)` creates a shared admission and byte budget.
 `AsyncFile::new` and `AsyncFilesystem::new` register a provider and dispatcher in
-that context. Their `read`, `seek`, `info`, `open_read`, and `close` methods return
+that context. Their `read`, `seek`, `info`, `open_read`, `write`, and `close` methods return
 operations that can be awaited on any Rust executor. Paths are copied before
 start returns; providers borrow them only during their start callback.
 
@@ -54,7 +54,7 @@ through `libfsspec`, with the same operations and Rust trait implementation.
 Its unsafe `from_raw` constructors take one owned handle reference; `into_raw`
 transfers one to C. The library and provider code must remain loaded through cleanup.
 
-## Native S3 reads
+## Native S3 reads and writes
 
 `AsyncFilesystem::s3(bucket, options, context)` constructs a native S3 client
 without registry lookup or network I/O. Options match `S3Fs::from_options`, including
@@ -91,8 +91,19 @@ cover headers and body consumption and are shared with synchronous range reads.
 Cancellation and deadlines abort pending native requests, including waiting for
 endpoint capacity or response data. Drain waits for the request future and its
 body buffers to be dropped. File/filesystem/context close uses the same cancellation
-and drain rules as foreign providers. Async writes and public Python wrappers are
-not implemented.
+and drain rules as foreign providers.
+
+`fs.write(path, data, options, timeout)` publishes one object and returns a
+unit operation. `WriteOptions` supports overwrite, `Missing`, and `Match`
+with a validator from a synchronous read of the same S3 object. The context
+reserves space for the path, payload and validator before copying the payload.
+Large objects must fit this budget. Use the synchronous multipart writer for
+larger uploads.
+
+The writer sends a single PUT. If a create response is lost, the client
+checks the stored size and SHA-256 before reporting success. An unresolved
+publication returns `UnknownOutcome`. Cancellation and timeouts can stop a
+wait after the service receives the request. Check the object before retrying.
 
 ## Operation results
 
@@ -138,9 +149,10 @@ advertise native async support.
 
 | Function family                                                        | Behavior                                                                                                                                                 |
 | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fsspec_async_s3_open`                                                 | Construct native read-only S3 handles; null context selects defaults.                                                                                    |
+| `fsspec_async_s3_open`                                                 | Construct native S3 handles; null context selects defaults.                                                                                              |
 | `fsspec_async_context_create`                                          | Construct a budget context; null options select defaults.                                                                                                |
 | `fsspec_async_fs_from_vtable`, `fsspec_async_file_from_vtable`         | Copy a versioned vtable and retain a required context and optional dispatcher. Null dispatcher selects managed dispatch.                                 |
+| `fsspec_async_fs_write`                                                | Copy inputs, apply optional `fsspec_write_options` and start publication. Foreign vtables return NotSupported.                                           |
 | `fsspec_async_fs_open_read`, `fsspec_async_fs_info`                    | Copy the path and start an operation.                                                                                                                    |
 | `fsspec_async_file_read`, `seek`, `info`                               | Start cursor or metadata operations. Seek whence is 0 start, 1 current, 2 end; negative start offsets are invalid.                                       |
 | `fsspec_async_file_close`, `fs_close`, `context_close`                 | Start or join cleanup without consuming the handle. Control operations bypass data admission limits.                                                     |
@@ -172,7 +184,7 @@ null; release/free of null is a no-op. Query functions require live nonnull hand
 Native coordination, callback defaults, and deadlines share one lazy, process-owned
 Tokio runtime with the object-store bridge: two async workers and up to eight
 blocking workers. Constructing a context or file does not create a worker pool.
-Current synchronous `S3Fs` still has its existing runtime behavior.
+Synchronous `S3Fs` clients also share the managed runtime.
 
 A foreign dispatcher schedules callback jobs on a caller-owned event loop. Python
 coroutines use that loop's I/O facilities; Tokio futures need their native runtime
@@ -269,7 +281,7 @@ retries, dispatcher rejection/discard, and safe futures through C. These fixture
 are not a public Python async filesystem implementation.
 
 Native S3 fixtures cover HTTP ranges, validator changes, stalled response bodies,
-shared output/staging budgets, and cancellation cleanup. The ctypes fixture reads
+shared output/staging budgets, and cancellation cleanup. The ctypes fixture reads and writes
 S3 objects through the installed library from asyncio. Async scan integration and
 context-aware Python wrappers can now use these handles; live-store certification
 remains separate.

@@ -400,6 +400,17 @@ extern "C" {
         out: *mut *mut fsspec_operation,
         out_error: *mut *mut fsspec_async_error,
     ) -> i32;
+    pub fn fsspec_async_fs_write(
+        value: *const fsspec_async_fs,
+        path: *const c_char,
+        path_len: usize,
+        data: *const u8,
+        data_len: usize,
+        write: *const fsspec_write_options,
+        opts: *const fsspec_async_options,
+        out: *mut *mut fsspec_operation,
+        out_error: *mut *mut fsspec_async_error,
+    ) -> i32;
     pub fn fsspec_async_fs_open_read(
         value: *const fsspec_async_fs,
         path: *const c_char,

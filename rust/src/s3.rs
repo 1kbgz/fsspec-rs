@@ -1,12 +1,12 @@
 //! S3 filesystem backend using the `object_store` crate.
 //!
 //! Wraps an `object_store` S3 store to implement the [`FileSystem`] trait,
-//! providing a sync API via an embedded Tokio runtime.
+//! providing a sync API via the shared Tokio runtime.
 
 use std::collections::HashMap;
 use std::fmt;
 use std::io::{Read, Seek, SeekFrom, Write};
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -14,9 +14,10 @@ use object_store::aws::AmazonS3Builder;
 use object_store::path::Path as ObjectPath;
 use object_store::{MultipartUpload, ObjectStore, ObjectStoreExt, PutMode, PutPayload};
 use tokio::runtime::Runtime;
-use tokio::sync::Semaphore;
 
 mod async_reads;
+#[cfg(feature = "aws-profiles")]
+mod credentials;
 mod exclusive;
 use exclusive::ExclusiveFile;
 mod objects;
@@ -127,23 +128,6 @@ fn from_object_path(path: &ObjectPath) -> String {
 
 const S3_MIN_MULTIPART_PART_SIZE: usize = 5 * 1024 * 1024;
 
-const ENDPOINT_RANGE_CONCURRENCY: usize = 8;
-
-fn endpoint_range_permits(endpoint: &str) -> Arc<Semaphore> {
-    static ENDPOINTS: OnceLock<Mutex<HashMap<String, Weak<Semaphore>>>> = OnceLock::new();
-    let mut endpoints = ENDPOINTS
-        .get_or_init(Mutex::default)
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    endpoints.retain(|_, permits| permits.strong_count() > 0);
-    if let Some(permits) = endpoints.get(endpoint).and_then(Weak::upgrade) {
-        return permits;
-    }
-    let permits = Arc::new(Semaphore::new(ENDPOINT_RANGE_CONCURRENCY));
-    endpoints.insert(endpoint.to_string(), Arc::downgrade(&permits));
-    permits
-}
-
 // ---------------------------------------------------------------------------
 // S3Fs
 // ---------------------------------------------------------------------------
@@ -225,6 +209,8 @@ impl S3Config {
 #[non_exhaustive]
 #[derive(Clone, Debug, Default)]
 pub struct S3ClientOptions {
+    /// Named AWS profile. Requires the `aws-profiles` feature.
+    pub profile: Option<String>,
     pub connect_timeout: Option<Duration>,
     pub request_timeout: Option<Duration>,
     /// Retry count for the general client, including reads and legacy operations.
@@ -269,8 +255,30 @@ fn s3_builder(
     cfg: S3Config,
     options: S3ClientOptions,
 ) -> FsResult<(S3Config, AmazonS3Builder, String)> {
-    let cfg = cfg.resolve_environment(|key| std::env::var(key).ok().filter(|v| !v.is_empty()))?;
-    let mut client = object_store::ClientOptions::new();
+    if let Some(name) = &options.profile {
+        if name.trim().is_empty()
+            || cfg.anon
+            || cfg.access_key_id.is_some()
+            || cfg.secret_access_key.is_some()
+            || cfg.session_token.is_some()
+        {
+            return Err(FsError::InvalidArgument(
+                "profile must be nonempty and cannot be combined with anonymous or static credentials".into()
+            ));
+        }
+        #[cfg(not(feature = "aws-profiles"))]
+        return Err(FsError::NotSupported(
+            "profile requires the aws-profiles feature".into(),
+        ));
+    }
+    let cfg = cfg.resolve_environment(|key| {
+        if options.profile.is_some() && !matches!(key, "AWS_REGION" | "AWS_DEFAULT_REGION") {
+            return None;
+        }
+        std::env::var(key).ok().filter(|v| !v.is_empty())
+    })?;
+    let mut client = object_store::ClientOptions::new()
+        .with_config(object_store::ClientConfigKey::RandomizeAddresses, "true");
     if let Some(timeout) = options.connect_timeout {
         if timeout.is_zero() {
             return Err(FsError::InvalidArgument(
@@ -294,11 +302,27 @@ fn s3_builder(
     let mut builder = AmazonS3Builder::new()
         .with_bucket_name(&cfg.bucket)
         .with_client_options(client)
-        .with_retry(retry)
-        .with_http_connector(crate::s3_http::Connector {
-            exclusive_completions: false,
-        });
+        .with_retry(retry);
 
+    // Custom stores must explicitly opt into profile credentials.
+    #[cfg(feature = "aws-profiles")]
+    let cfg = {
+        let mut cfg = cfg;
+        if !cfg.anon
+            && cfg.access_key_id.is_none()
+            && (cfg.endpoint_url.is_none() || options.profile.is_some())
+        {
+            cfg.region = cfg
+                .region
+                .or_else(|| credentials::region(options.profile.as_deref()));
+            let region = cfg.region.clone().unwrap_or_else(|| "us-east-1".into());
+            builder = builder.with_credentials(Arc::new(credentials::Provider::new(
+                options.profile,
+                region,
+            )));
+        }
+        cfg
+    };
     if let Some(ref region) = cfg.region {
         builder = builder.with_region(region);
     }
@@ -336,12 +360,13 @@ fn s3_builder(
         .to_string()
         .trim_end_matches('/')
         .to_string();
+    builder = builder.with_http_connector(crate::s3_http::Connector::new(&endpoint, false));
     Ok((cfg, builder, endpoint))
 }
 
 /// Sync S3 filesystem backed by an `object_store` S3 store.
 ///
-/// All async `object_store` calls are executed via an embedded tokio runtime.
+/// All async `object_store` calls are executed via the shared Tokio runtime.
 pub struct S3Fs {
     store: Arc<dyn ObjectStore>,
     write_store: Arc<dyn ObjectStore>,
@@ -349,7 +374,6 @@ pub struct S3Fs {
     rt: Arc<Runtime>,
     pub bucket: String,
     endpoint: String,
-    range_permits: Arc<Semaphore>,
     virtual_hosted_style_request: bool,
 }
 
@@ -371,9 +395,7 @@ impl S3Fs {
         // Keep retries for reads; resolve uncertain typed writes ourselves.
         let write_store = builder
             .clone()
-            .with_http_connector(crate::s3_http::Connector {
-                exclusive_completions: true,
-            })
+            .with_http_connector(crate::s3_http::Connector::new(&endpoint, true))
             .with_retry(object_store::RetryConfig {
                 max_retries: 0,
                 ..Default::default()
@@ -385,15 +407,14 @@ impl S3Fs {
             .build()
             .map_err(|e| FsError::InvalidArgument(e.to_string()))?;
 
-        let rt = Runtime::new().map_err(|e| FsError::Other(e.to_string()))?;
+        let rt = crate::runtime::runtime()?.clone();
 
         Ok(Self {
             store: Arc::new(store),
             write_store: Arc::new(write_store),
             conditional_multipart,
-            rt: Arc::new(rt),
+            rt,
             bucket: cfg.bucket,
-            range_permits: endpoint_range_permits(&endpoint),
             endpoint,
             virtual_hosted_style_request: cfg.virtual_hosted_style_request,
         })
@@ -409,7 +430,6 @@ impl S3Fs {
             store,
             rt: Arc::new(rt),
             bucket: bucket.into(),
-            range_permits: endpoint_range_permits(&endpoint),
             endpoint,
             virtual_hosted_style_request: false,
         })
@@ -444,11 +464,6 @@ impl S3Fs {
         }
         self.rt.block_on(async {
             let head = {
-                let _permit = self
-                    .range_permits
-                    .acquire()
-                    .await
-                    .expect("endpoint semaphore remains open");
                 self.store
                     .get_opts(
                         &path,
@@ -495,11 +510,6 @@ impl S3Fs {
                     let path = &path;
                     let etag = &etag;
                     async move {
-                        let _permit = self
-                            .range_permits
-                            .acquire()
-                            .await
-                            .expect("endpoint semaphore remains open");
                         let result = self
                             .store
                             .get_opts(
@@ -541,19 +551,56 @@ impl S3Fs {
         })
     }
 
-    fn resolve_create(
+    async fn write_at(
+        &self,
+        path: ObjectPath,
+        data: Bytes,
+        options: WriteOptions,
+    ) -> Result<WriteResult, OperationError> {
+        let conditional = options.condition.is_some();
+        let create = matches!(options.condition, Some(Condition::Missing));
+        let mode = match options.condition {
+            None => PutMode::Overwrite,
+            Some(Condition::Missing) => PutMode::Create,
+            Some(Condition::Match(validator)) => PutMode::Update(object_store::UpdateVersion {
+                e_tag: Some(self.match_etag(&path, &validator)?),
+                version: None,
+            }),
+        };
+        let payload = PutPayload::from(data.clone());
+        let result = match self.write_store.put_opts(&path, payload, mode.into()).await {
+            Ok(result) => result,
+            Err(error @ object_store::Error::Generic { .. }) => {
+                if create {
+                    return self.resolve_create(&path, &data, &error).await;
+                }
+                return Err(OperationError::Detailed {
+                    kind: ErrorKind::UnknownOutcome,
+                    message: error.to_string(),
+                    retry_safe: false,
+                });
+            }
+            Err(error) => return Err(operation_error(error, conditional)),
+        };
+        Ok(WriteResult {
+            validator: self.validator(&path, result.e_tag),
+        })
+    }
+
+    async fn resolve_create(
         &self,
         path: &ObjectPath,
         expected: &[u8],
         cause: &object_store::Error,
     ) -> Result<WriteResult, OperationError> {
         use sha2::{Digest, Sha256};
-        let resolved = self.rt.block_on(verify_create(
+        let resolved = verify_create(
             self.store.as_ref(),
             path,
             expected.len() as u64,
             Sha256::digest(expected).into(),
-        ));
+        )
+        .await;
         match resolved {
             Ok((true, etag)) => Ok(WriteResult {
                 validator: self.validator(path, etag),
@@ -740,37 +787,8 @@ impl FileSystem for S3Fs {
         options: WriteOptions,
     ) -> Result<WriteResult, OperationError> {
         let path = to_object_path(&self.strip_protocol(path));
-        let conditional = options.condition.is_some();
-        let create = matches!(options.condition, Some(Condition::Missing));
-        let mode = match options.condition {
-            None => PutMode::Overwrite,
-            Some(Condition::Missing) => PutMode::Create,
-            Some(Condition::Match(validator)) => PutMode::Update(object_store::UpdateVersion {
-                e_tag: Some(self.match_etag(&path, &validator)?),
-                version: None,
-            }),
-        };
-        let payload = PutPayload::from(Bytes::from(data.to_vec()));
-        let result = match self
-            .rt
-            .block_on(self.write_store.put_opts(&path, payload, mode.into()))
-        {
-            Ok(result) => result,
-            Err(error @ object_store::Error::Generic { .. }) => {
-                if create {
-                    return self.resolve_create(&path, data, &error);
-                }
-                return Err(OperationError::Detailed {
-                    kind: ErrorKind::UnknownOutcome,
-                    message: error.to_string(),
-                    retry_safe: false,
-                });
-            }
-            Err(error) => return Err(operation_error(error, conditional)),
-        };
-        Ok(WriteResult {
-            validator: self.validator(&path, result.e_tag),
-        })
+        self.rt
+            .block_on(self.write_at(path, Bytes::copy_from_slice(data), options))
     }
 
     fn read_ranges(
@@ -1428,6 +1446,17 @@ mod tests {
     use object_store::memory::InMemory;
     use std::io::{Read, Write};
 
+    #[cfg(not(feature = "aws-profiles"))]
+    #[test]
+    fn profiles_require_sdk_support() {
+        let mut options = S3ClientOptions::default();
+        options.profile = Some("named".into());
+        assert!(matches!(
+            S3Fs::with_client_options(S3Config::new("bucket"), options),
+            Err(FsError::NotSupported(_))
+        ));
+    }
+
     #[test]
     fn environment_defaults_keep_explicit_credentials_together() {
         let env = |key: &str| match key {
@@ -1992,12 +2021,10 @@ mod tests {
                 let store = AmazonS3Builder::new()
                     .with_bucket_name("bucket")
                     .with_region("us-east-1")
-                    .with_endpoint(endpoint)
+                    .with_endpoint(&endpoint)
                     .with_allow_http(true)
                     .with_skip_signature(true)
-                    .with_http_connector(crate::s3_http::Connector {
-                        exclusive_completions: false,
-                    })
+                    .with_http_connector(crate::s3_http::Connector::new(&endpoint, false))
                     .with_retry(object_store::RetryConfig {
                         max_retries: 0,
                         ..Default::default()

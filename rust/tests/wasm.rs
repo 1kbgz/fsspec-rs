@@ -1,4 +1,4 @@
-//! The core crate built without the `s3` feature, running in WebAssembly under
+//! The core crate built without native backends, running in WebAssembly under
 //! wasm-bindgen-test. `make -C rust test-wasm` runs it in Node.
 #![cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 

@@ -12,7 +12,7 @@ use crate::fs::FileSystem;
 use crate::local::LocalFs;
 use crate::memory::MemoryFs;
 use crate::platform::{MaybeSend, MaybeSync};
-#[cfg(feature = "s3")]
+#[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
 use crate::s3::{S3ClientOptions, S3Config, S3Fs};
 
 /// A filesystem shared between callers.
@@ -88,7 +88,7 @@ impl Default for FilesystemRegistry {
         registry.register("memory", memory_filesystem);
         #[cfg(all(feature = "git", not(target_arch = "wasm32")))]
         registry.register("git", crate::git::GitFactory);
-        #[cfg(feature = "s3")]
+        #[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
         registry.register("s3", S3Factory);
         registry
     }
@@ -370,12 +370,12 @@ fn memory_filesystem(_path: &str, options: &FsOptions) -> FsResult<SharedFileSys
 }
 
 /// Builds one [`S3Fs`] per bucket from the same option names as the Python `S3Fs`:
-/// `key`, `secret`, `token`, `endpoint_url`, `region`, and `anon`, plus
+/// `key`, `secret`, `token`, `profile`, `endpoint_url`, `region`, and `anon`, plus
 /// `virtual_hosted_style_request`, `connect_timeout`, `request_timeout`, `max_retries`, and `conditional_multipart`.
-#[cfg(feature = "s3")]
+#[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
 struct S3Factory;
 
-#[cfg(feature = "s3")]
+#[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
 impl FilesystemFactory for S3Factory {
     fn create(&self, path: &str, options: &FsOptions) -> FsResult<SharedFileSystem> {
         let bucket = self.instance_scope(path);
@@ -392,7 +392,7 @@ impl FilesystemFactory for S3Factory {
     }
 }
 
-#[cfg(feature = "s3")]
+#[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
 fn parse_timeout(key: &str, value: &str) -> FsResult<std::time::Duration> {
     let invalid = || FsError::InvalidArgument(format!("{key} must be finite positive seconds"));
     let seconds: f64 = value.parse().map_err(|_| invalid())?;
@@ -417,7 +417,7 @@ fn unknown_option(protocol: &str, key: &str) -> FsError {
     FsError::InvalidArgument(format!("unknown {protocol} option: {key}"))
 }
 
-#[cfg(feature = "s3")]
+#[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
 impl S3Fs {
     /// Construct a built-in S3 client explicitly, without registry lookup or caching.
     /// Uses the same option validation as the registered S3 factory.
@@ -427,7 +427,7 @@ impl S3Fs {
     }
 }
 
-#[cfg(feature = "s3")]
+#[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
 pub(crate) fn s3_options(
     bucket: &str,
     options: &FsOptions,
@@ -451,6 +451,7 @@ pub(crate) fn s3_options(
             }
             "key" => config.access_key_id = Some(value.clone()),
             "secret" => config.secret_access_key = Some(value.clone()),
+            "profile" => client.profile = Some(value.clone()),
             "token" => config.session_token = Some(value.clone()),
             "endpoint_url" => config.endpoint_url = Some(value.clone()),
             "region" => config.region = Some(value.clone()),
