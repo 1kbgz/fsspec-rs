@@ -23,6 +23,7 @@ mod objects;
 pub mod operations;
 pub mod types;
 mod util;
+mod watch;
 
 #[cfg(test)]
 mod tests;

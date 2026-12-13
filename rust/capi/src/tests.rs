@@ -1233,3 +1233,41 @@ fn closing_files_finalizes_once_even_after_errors() {
         assert_eq!(counts.releases.load(Ordering::Relaxed), 1);
     }
 }
+
+#[test]
+fn path_watch_owns_events_across_the_c_boundary() {
+    use fsspec_watch_kind::*;
+    let (fs, path) = Handle::open("memory:///watch-c/orders");
+    let (name, len) = arg(&path);
+    let mut watch = ptr::null_mut();
+    unsafe {
+        assert_eq!(
+            fsspec_fs_watch(fs.0, name, len, false, 0, &mut watch),
+            FSSPEC_OK
+        );
+        let mut kind = FSSPEC_WATCH_RESCAN;
+        let mut changed = fsspec_string::null();
+        assert_eq!(
+            fsspec_watch_next(watch, 0, &mut kind, &mut changed),
+            FSSPEC_OK
+        );
+        assert_eq!(kind, FSSPEC_WATCH_IDLE);
+        fsspec_string_free(changed);
+        assert_eq!(pipe(&fs, &path, b"part"), FSSPEC_OK);
+        drop(fs);
+        let mut changed = fsspec_string::null();
+        assert_eq!(
+            fsspec_watch_next(watch, 0, &mut kind, ptr::null_mut()),
+            FSSPEC_INVALID_ARGUMENT
+        );
+        assert_eq!(
+            fsspec_watch_next(watch, 1000, &mut kind, &mut changed),
+            FSSPEC_OK
+        );
+        assert_eq!(kind, FSSPEC_WATCH_CREATED);
+        assert_eq!(string_value(&changed), path);
+        fsspec_watch_cancel(watch);
+        fsspec_watch_release(watch);
+        fsspec_string_free(changed);
+    }
+}

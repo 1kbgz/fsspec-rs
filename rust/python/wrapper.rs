@@ -175,6 +175,12 @@ macro_rules! byte_methods {
     ($fs:ident) => {
         #[pymethods]
         impl $fs {
+            #[cfg(not(target_arch = "wasm32"))]
+            #[pyo3(signature = (path, recursive=false, poll_interval=None))]
+            fn watch(&self, py: Python<'_>, path: &str, recursive: bool, poll_interval: Option<f64>) -> PyResult<crate::watch::RustPathWatch> {
+                crate::watch::RustPathWatch::open(py, self.inner.clone(), path, recursive, poll_interval)
+            }
+
             #[pyo3(signature = (path, start = None, end = None, condition = None))]
             fn read(
                 &self,

@@ -60,6 +60,46 @@ Closing a successful write creates one commit. Use `wb` to replace or create a f
    :member-order: bysource
 ```
 
+## Watch a path
+
+`fs.watch(path, *, recursive=False, poll_interval=None)` returns a `PathWatch`.
+Local and memory filesystems send native notifications. For a local file that
+does not exist yet, its parent directory must exist.
+
+```python
+from fsspec_rs import MemoryFileSystem
+
+fs = MemoryFileSystem()
+with fs.watch("/orders", recursive=True) as changes:
+    fs.pipe_file("/orders/day/part.parquet", b"example")
+    event = changes.wait(timeout=2)
+    if event is not None:
+        print(event.kind, event.path)
+```
+
+Use `for event in changes` or `async for event in changes` for a stream.
+`wait()` and `await changes.wait_async()` accept a timeout in seconds.
+Both return `None` on timeout or close. A timeout leaves the watch open.
+Context exit, `close()` and cancellation of an async wait stop the subscription.
+
+A `PathEvent` contains a path and a kind (`created`, `modified`, `removed` or
+`rescan`). Directory watches include immediate children. Set `recursive=True`
+for descendants. Operating systems may duplicate or combine events. Recheck the
+affected path before reading it. If the 256-event queue overflows or the system
+reports lost events, `rescan` asks you to refresh the watched root.
+
+Backends without native notifications raise `NotImplementedError` unless you
+pass a positive `poll_interval` in seconds. For example,
+`fs.watch("bucket/orders", poll_interval=5)` permits S3 metadata requests.
+Polling compares file metadata and directory listings against a starting
+snapshot. Recursive polling can incur charges for many requests and can miss
+short-lived changes or writes with identical metadata.
+
+Rust callers use `fs.watch(path, recursive)` for native notifications or
+`PathWatch::open(fs, path, recursive, Some(interval))` to allow polling.
+Call `watch.wait(Some(timeout))` or `watch.next().await` to read events.
+Drop the subscription or call `watch.cancel()` to stop it.
+
 ## S3 configuration
 
 `S3FileSystem` and `RustS3Fs` accept `client_options`, a dictionary with

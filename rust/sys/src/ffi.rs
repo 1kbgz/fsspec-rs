@@ -450,3 +450,23 @@ extern "C" {
         out_error: *mut *mut fsspec_async_error,
     ) -> i32;
 }
+
+#[allow(improper_ctypes)]
+extern "C" {
+    pub fn fsspec_fs_watch(
+        fs: *const fsspec_fs,
+        path: *const c_char,
+        path_len: usize,
+        recursive: bool,
+        poll_interval_ms: u64,
+        out: *mut *mut fsspec_watch,
+    ) -> fsspec_status;
+    pub fn fsspec_watch_next(
+        watch: *const fsspec_watch,
+        timeout_ms: u64,
+        kind: *mut fsspec_watch_kind,
+        path: *mut fsspec_string,
+    ) -> fsspec_status;
+    pub fn fsspec_watch_cancel(watch: *const fsspec_watch);
+    pub fn fsspec_watch_release(watch: *mut fsspec_watch);
+}

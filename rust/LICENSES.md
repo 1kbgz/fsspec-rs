@@ -3,8 +3,9 @@
 The hatch-rs build hook uses `license-overrides.json` to supply license texts
 that cargo-bundle-licenses 4.2.0 cannot discover. The file contains `r-efi`
 6.0.0, `jni` 0.22.4, `jni-macros` 0.22.4, `jni-sys-macros` 0.4.1,
-`rustls-platform-verifier-android` 0.2.0, `base64-simd` 0.8.0 and `vsimd` 0.8.0, matched by package name, version, and
-license identifier.
+`rustls-platform-verifier-android` 0.2.0, `notify` 8.2.2, `objc2-core-foundation`
+0.3.2, `objc2-core-services` 0.3.2, `base64-simd` 0.8.0 and `vsimd` 0.8.0, matched
+by package name, version and license identifier.
 Other dependencies are collected from their source distributions at build time.
 
 These overrides require human review before shipping. They do not certify
@@ -43,6 +44,16 @@ and publish no license files. Their overrides use the repository's
 The `base64-simd` and `vsimd` 0.8.0 crates share the
 [upstream MIT license](https://github.com/Nugine/simd/blob/d74c030d9dc4f3cae02146d1f497ff62726ef09a/LICENSE),
 SHA-256 `71674605ec4c087fe9eb534e3e4f9e26eb2e4aabcd76a29fd156c6a844d44b3d`.
+
+The `notify` 8.2.2 crate includes [LICENSE-CC0](https://github.com/notify-rs/notify/blob/603674a8c7b7dfa396b2cc9925f75606a18bf295/notify/LICENSE-CC0),
+SHA-256 `e0456cbab4f7b5e7203e678faff37eadbdfef02e822db3b7a52a1dd9d3dc514a`.
+
+The two objc2 framework crates declare `Zlib OR Apache-2.0 OR MIT`. Each
+entry includes the [upstream licensing notice](https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md)
+(SHA-256 `7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54`)
+and the corresponding license text from [Zlib](https://github.com/spdx/license-list-data/blob/v3.27.0/text/Zlib.txt),
+[Apache-2.0](../LICENSE) or [MIT](https://github.com/spdx/license-list-data/blob/v3.27.0/text/MIT.txt).
+The upstream notice does not identify a copyright holder for the MIT template.
 
 The source distribution includes these overrides so wheels rebuilt from it
 use the same inputs. The wheel includes the resulting bundle, not the override

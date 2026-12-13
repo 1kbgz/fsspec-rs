@@ -240,6 +240,11 @@ fn system_time_to_epoch(t: SystemTime) -> f64 {
 }
 
 impl FileSystem for LocalFs {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn watch(&self, path: &str, recursive: bool) -> FsResult<crate::PathWatch> {
+        crate::watch::local(path, recursive)
+    }
+
     fn write(
         &self,
         path: &str,

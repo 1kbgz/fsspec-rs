@@ -25,6 +25,7 @@ mod objects;
 mod options;
 mod registry;
 mod status;
+mod watch;
 
 #[cfg(test)]
 mod tests;
@@ -45,3 +46,4 @@ pub use status::{
     FSSPEC_CONFLICT, FSSPEC_CORRUPT, FSSPEC_ERROR_KIND_MASK, FSSPEC_GAP, FSSPEC_RETRY_SAFE,
     FSSPEC_TIMEOUT, FSSPEC_UNAVAILABLE, FSSPEC_UNKNOWN_OUTCOME,
 };
+pub use watch::*;

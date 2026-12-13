@@ -3,6 +3,9 @@ use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{ChangeKind, PathEvent, PathWatch, WatchSender};
+
 use crate::error::{FsError, FsResult};
 use crate::file::FsFile;
 use crate::fs::{strip_protocol_default, FileSystem};
@@ -53,9 +56,38 @@ struct Entry {
 struct Store {
     files: BTreeMap<String, Entry>,
     dirs: BTreeSet<String>,
+    #[cfg(not(target_arch = "wasm32"))]
+    watches: Vec<std::sync::Weak<Subscription>>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct Subscription {
+    path: String,
+    recursive: bool,
+    sender: WatchSender,
 }
 
 impl Store {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn notify(&mut self, path: &str, kind: ChangeKind) {
+        self.watches.retain(|entry| {
+            let Some(watch) = entry.upgrade() else {
+                return false;
+            };
+            if path == watch.path
+                || path
+                    .strip_prefix(&child_prefix(&watch.path))
+                    .is_some_and(|child| watch.recursive || !child.contains('/'))
+            {
+                watch.sender.send(PathEvent {
+                    path: path.into(),
+                    kind,
+                });
+            }
+            true
+        });
+    }
+
     fn is_dir(&self, path: &str) -> bool {
         if path == "/" || self.dirs.contains(path) {
             return true;
@@ -123,6 +155,12 @@ impl Store {
             Some(entry) => entry.created,
             None => now(),
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        let kind = if self.files.contains_key(path) {
+            ChangeKind::Modified
+        } else {
+            ChangeKind::Created
+        };
         self.files.insert(
             path.to_string(),
             Entry {
@@ -131,6 +169,8 @@ impl Store {
                 modified: now(),
             },
         );
+        #[cfg(not(target_arch = "wasm32"))]
+        self.notify(path, kind);
         Ok(())
     }
 }
@@ -232,6 +272,21 @@ impl MemoryFs {
 }
 
 impl FileSystem for MemoryFs {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn watch(&self, path: &str, recursive: bool) -> FsResult<PathWatch> {
+        let path = normalize(path);
+        let (sender, watch) = PathWatch::channel(&path);
+        let subscription = Arc::new(Subscription {
+            path,
+            recursive,
+            sender,
+        });
+        let mut store = self.store();
+        store.watches.retain(|entry| entry.strong_count() != 0);
+        store.watches.push(Arc::downgrade(&subscription));
+        Ok(watch.with_guard(subscription))
+    }
+
     fn write(
         &self,
         path: &str,
@@ -276,6 +331,8 @@ impl FileSystem for MemoryFs {
         let path = normalize(path);
         let mut store = self.store();
         if store.files.remove(&path).is_some() {
+            #[cfg(not(target_arch = "wasm32"))]
+            store.notify(&path, ChangeKind::Removed);
             return Ok(());
         }
         if store.is_dir(&path) {
@@ -358,6 +415,10 @@ impl FileSystem for MemoryFs {
                 return Err(FsError::NotFound(parent.clone()));
             }
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        for directory in missing.iter().rev().chain([&path]) {
+            store.notify(directory, ChangeKind::Created);
+        }
         store.dirs.extend(missing);
         store.dirs.insert(path);
         Ok(())
@@ -379,6 +440,8 @@ impl FileSystem for MemoryFs {
             )));
         }
         store.dirs.remove(&path);
+        #[cfg(not(target_arch = "wasm32"))]
+        store.notify(&path, ChangeKind::Removed);
         Ok(())
     }
 }

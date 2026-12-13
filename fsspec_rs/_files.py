@@ -1,8 +1,12 @@
 """Text handles with the same write lifecycle as native binary handles."""
 
+from __future__ import annotations
+
 import io
 
 from fsspec.spec import AbstractFileSystem
+
+from fsspec_rs._watch import PathWatch
 
 
 class _TextFile(io.TextIOWrapper):
@@ -25,6 +29,13 @@ class _TextFile(io.TextIOWrapper):
 
 
 class FileSystem(AbstractFileSystem):
+    def watch(self, path: str, *, recursive: bool = False, poll_interval: float | None = None) -> PathWatch:
+        """Watch a file or directory. Set poll_interval in seconds to allow metadata polling."""
+        watch = getattr(getattr(self, "_rust", None), "watch", None)
+        if watch is None:
+            raise NotImplementedError("Path watches require a native build")
+        return PathWatch(watch(self._strip_protocol(path), recursive, poll_interval))
+
     def open(self, path, mode="rb", block_size=None, cache_options=None, compression=None, **kwargs):
         if "b" not in mode and compression is None:
             text_kwargs = {key: kwargs.pop(key) for key in ("encoding", "errors", "newline") if key in kwargs}

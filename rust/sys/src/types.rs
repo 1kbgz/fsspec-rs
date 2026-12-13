@@ -793,3 +793,18 @@ impl fsspec_range_read_result {
         self.validator.free();
     }
 }
+
+/// Opaque subscription. Cancel concurrent waits before releasing it.
+pub struct fsspec_watch {
+    _private: [u8; 0],
+}
+
+#[repr(i32)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum fsspec_watch_kind {
+    FSSPEC_WATCH_IDLE = 0,
+    FSSPEC_WATCH_CREATED = 1,
+    FSSPEC_WATCH_MODIFIED = 2,
+    FSSPEC_WATCH_REMOVED = 3,
+    FSSPEC_WATCH_RESCAN = 4,
+}
