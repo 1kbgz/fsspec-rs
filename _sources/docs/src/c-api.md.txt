@@ -42,7 +42,7 @@ and anonymous S3 access work in both. Without the feature, passing `profile` to
 Python wheels use the bundled library's credential support. A Python extension
 linked to an external `libfsspec` uses the features of that library. For a native
 direct build without the SDK, use `--no-default-features --features direct` on
-the Python Cargo package. The Emscripten build omits native S3.
+the Python Cargo package. The Emscripten build omits native S3 and path watches.
 
 ## ABI version
 
@@ -160,6 +160,21 @@ options are the same as the Rust registry; see
 | `fsspec_fs_rmdir(fs, path, path_len)`                                 | Removes an empty directory.                                                                                                                                                  |
 | `fsspec_fs_open(fs, path, path_len, mode, mode_len, out)`             | Opens a file with mode `rb`, `wb`, `ab`, or `xb`.                                                                                                                            |
 | `fsspec_fs_open_ex(fs, path, path_len, mode, mode_len, options, out)` | As `fsspec_fs_open`, with open options `block_size`, `max_blocks`, `autocommit`, and `cache_type` (`none`, `readahead`, `block`, `all`). Vtable backends receive no options. |
+
+## Path notifications
+
+`fsspec_fs_watch` opens an independent subscription. Set `poll_interval_ms` to
+zero to require native notifications. A positive value allows metadata polling
+if the backend returns `FSSPEC_NOT_SUPPORTED`. Existing backend vtables are unchanged.
+
+`fsspec_watch_next` writes a change kind and an owned UTF-8 path. Use
+`UINT64_MAX` to wait indefinitely or zero to check the queue immediately.
+`FSSPEC_WATCH_IDLE` indicates timeout or cancellation. On
+`FSSPEC_WATCH_RESCAN`, refresh the watched root. Free the path with
+`fsspec_string_free` after each successful call, including idle results.
+
+`fsspec_watch_cancel` wakes a pending reader from another thread.
+Call `fsspec_watch_release` once all pending calls return.
 
 ## Object I/O and conditions
 

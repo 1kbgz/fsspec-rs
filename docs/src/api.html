@@ -479,6 +479,9 @@
     <a href="#fsspec_rs.S3FileSystem.write_text">S3FileSystem.write_text()</a>
   </li>
   <li class="fd-toc-item" data-depth="1">
+    <a href="#watch-a-path">Watch a path</a>
+  </li>
+  <li class="fd-toc-item" data-depth="1">
     <a href="#s3-configuration">S3 configuration</a>
   </li>
   <li class="fd-toc-item" data-depth="1">
@@ -1950,6 +1953,41 @@ leave file unchanged, if backend allows this</p></li>
 </dd></dl>
 
 </section>
+<section id="watch-a-path">
+<h2>Watch a path<a class="headerlink" href="#watch-a-path" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">fs.watch(path,</span> <span class="pre">*,</span> <span class="pre">recursive=False,</span> <span class="pre">poll_interval=None)</span></code> returns a <code class="docutils literal notranslate"><span class="pre">PathWatch</span></code>.
+Local and memory filesystems send native notifications. For a local file that
+does not exist yet, its parent directory must exist.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MemoryFileSystem</span>
+
+<span class="n">fs</span> <span class="o">=</span> <span class="n">MemoryFileSystem</span><span class="p">()</span>
+<span class="k">with</span> <span class="n">fs</span><span class="o">.</span><span class="n">watch</span><span class="p">(</span><span class="s2">"/orders"</span><span class="p">,</span> <span class="n">recursive</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">changes</span><span class="p">:</span>
+    <span class="n">fs</span><span class="o">.</span><span class="n">pipe_file</span><span class="p">(</span><span class="s2">"/orders/day/part.parquet"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"example"</span><span class="p">)</span>
+    <span class="n">event</span> <span class="o">=</span> <span class="n">changes</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">event</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span> <span class="n">event</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Use <code class="docutils literal notranslate"><span class="pre">for</span> <span class="pre">event</span> <span class="pre">in</span> <span class="pre">changes</span></code> or <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">for</span> <span class="pre">event</span> <span class="pre">in</span> <span class="pre">changes</span></code> for a stream.
+<code class="docutils literal notranslate"><span class="pre">wait()</span></code> and <code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">changes.wait_async()</span></code> accept a timeout in seconds.
+Both return <code class="docutils literal notranslate"><span class="pre">None</span></code> on timeout or close. A timeout leaves the watch open.
+Context exit, <code class="docutils literal notranslate"><span class="pre">close()</span></code> and cancellation of an async wait stop the subscription.</p>
+<p>A <code class="docutils literal notranslate"><span class="pre">PathEvent</span></code> contains a path and a kind (<code class="docutils literal notranslate"><span class="pre">created</span></code>, <code class="docutils literal notranslate"><span class="pre">modified</span></code>, <code class="docutils literal notranslate"><span class="pre">removed</span></code> or
+<code class="docutils literal notranslate"><span class="pre">rescan</span></code>). Directory watches include immediate children. Set <code class="docutils literal notranslate"><span class="pre">recursive=True</span></code>
+for descendants. Operating systems may duplicate or combine events. Recheck the
+affected path before reading it. If the 256-event queue overflows or the system
+reports lost events, <code class="docutils literal notranslate"><span class="pre">rescan</span></code> asks you to refresh the watched root.</p>
+<p>Backends without native notifications raise <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> unless you
+pass a positive <code class="docutils literal notranslate"><span class="pre">poll_interval</span></code> in seconds. For example,
+<code class="docutils literal notranslate"><span class="pre">fs.watch(&quot;bucket/orders&quot;,</span> <span class="pre">poll_interval=5)</span></code> permits S3 metadata requests.
+Polling compares file metadata and directory listings against a starting
+snapshot. Recursive polling can incur charges for many requests and can miss
+short-lived changes or writes with identical metadata.</p>
+<p>Rust callers use <code class="docutils literal notranslate"><span class="pre">fs.watch(path,</span> <span class="pre">recursive)</span></code> for native notifications or
+<code class="docutils literal notranslate"><span class="pre">PathWatch::open(fs,</span> <span class="pre">path,</span> <span class="pre">recursive,</span> <span class="pre">Some(interval))</span></code> to allow polling.
+Call <code class="docutils literal notranslate"><span class="pre">watch.wait(Some(timeout))</span></code> or <code class="docutils literal notranslate"><span class="pre">watch.next().await</span></code> to read events.
+Drop the subscription or call <code class="docutils literal notranslate"><span class="pre">watch.cancel()</span></code> to stop it.</p>
+</section>
 <section id="s3-configuration">
 <h2>S3 configuration<a class="headerlink" href="#s3-configuration" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">S3FileSystem</span></code> and <code class="docutils literal notranslate"><span class="pre">RustS3Fs</span></code> accept <code class="docutils literal notranslate"><span class="pre">client_options</span></code>, a dictionary with
@@ -2835,6 +2873,9 @@ blocks are allowed to be. Disallows further writing to this file.</p>
   </li>
   <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.S3FileSystem.write_text">S3FileSystem.write_text()</a>
+  </li>
+  <li class="fd-toc-item" data-depth="1">
+    <a href="#watch-a-path">Watch a path</a>
   </li>
   <li class="fd-toc-item" data-depth="1">
     <a href="#s3-configuration">S3 configuration</a>

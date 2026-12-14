@@ -161,8 +161,9 @@
 <p>The hatch-rs build hook uses <code class="docutils literal notranslate"><span class="pre">license-overrides.json</span></code> to supply license texts
 that cargo-bundle-licenses 4.2.0 cannot discover. The file contains <code class="docutils literal notranslate"><span class="pre">r-efi</span></code>
 6.0.0, <code class="docutils literal notranslate"><span class="pre">jni</span></code> 0.22.4, <code class="docutils literal notranslate"><span class="pre">jni-macros</span></code> 0.22.4, <code class="docutils literal notranslate"><span class="pre">jni-sys-macros</span></code> 0.4.1,
-<code class="docutils literal notranslate"><span class="pre">rustls-platform-verifier-android</span></code> 0.2.0, <code class="docutils literal notranslate"><span class="pre">base64-simd</span></code> 0.8.0 and <code class="docutils literal notranslate"><span class="pre">vsimd</span></code> 0.8.0, matched by package name, version, and
-license identifier.
+<code class="docutils literal notranslate"><span class="pre">rustls-platform-verifier-android</span></code> 0.2.0, <code class="docutils literal notranslate"><span class="pre">notify</span></code> 8.2.2, <code class="docutils literal notranslate"><span class="pre">objc2-core-foundation</span></code>
+0.3.2, <code class="docutils literal notranslate"><span class="pre">objc2-core-services</span></code> 0.3.2, <code class="docutils literal notranslate"><span class="pre">base64-simd</span></code> 0.8.0 and <code class="docutils literal notranslate"><span class="pre">vsimd</span></code> 0.8.0, matched
+by package name, version and license identifier.
 Other dependencies are collected from their source distributions at build time.</p>
 <p>These overrides require human review before shipping. They do not certify
 license compliance or change the crates’ declared license choices.</p>
@@ -198,6 +199,14 @@ SHA-256 <code class="docutils literal notranslate"><span class="pre">1c7cf76689c
 <p>The <code class="docutils literal notranslate"><span class="pre">base64-simd</span></code> and <code class="docutils literal notranslate"><span class="pre">vsimd</span></code> 0.8.0 crates share the
 <a class="reference external" href="https://github.com/Nugine/simd/blob/d74c030d9dc4f3cae02146d1f497ff62726ef09a/LICENSE">upstream MIT license</a>,
 SHA-256 <code class="docutils literal notranslate"><span class="pre">71674605ec4c087fe9eb534e3e4f9e26eb2e4aabcd76a29fd156c6a844d44b3d</span></code>.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">notify</span></code> 8.2.2 crate includes <a class="reference external" href="https://github.com/notify-rs/notify/blob/603674a8c7b7dfa396b2cc9925f75606a18bf295/notify/LICENSE-CC0">LICENSE-CC0</a>,
+SHA-256 <code class="docutils literal notranslate"><span class="pre">e0456cbab4f7b5e7203e678faff37eadbdfef02e822db3b7a52a1dd9d3dc514a</span></code>.</p>
+<p>The two objc2 framework crates declare <code class="docutils literal notranslate"><span class="pre">Zlib</span> <span class="pre">OR</span> <span class="pre">Apache-2.0</span> <span class="pre">OR</span> <span class="pre">MIT</span></code>. Each
+entry includes the <a class="reference external" href="https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md">upstream licensing notice</a>
+(SHA-256 <code class="docutils literal notranslate"><span class="pre">7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54</span></code>)
+and the corresponding license text from <a class="reference external" href="https://github.com/spdx/license-list-data/blob/v3.27.0/text/Zlib.txt">Zlib</a>,
+<a class="reference download internal" download="" href="../_downloads/9879d6db96fd29134fc802214163b95a/LICENSE"><span class="xref download myst">Apache-2.0</span></a> or <a class="reference external" href="https://github.com/spdx/license-list-data/blob/v3.27.0/text/MIT.txt">MIT</a>.
+The upstream notice does not identify a copyright holder for the MIT template.</p>
 <p>The source distribution includes these overrides so wheels rebuilt from it
 use the same inputs. The wheel includes the resulting bundle, not the override
 source. If the collector cannot find license texts for a new crate version, the
