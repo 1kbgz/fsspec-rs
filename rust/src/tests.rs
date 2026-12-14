@@ -1196,3 +1196,47 @@ fn default_range_reads_reject_directories_even_for_empty_ranges() {
         }
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn watch_only_polls_with_explicit_interval() {
+    use crate::{ChangeKind, PathWatch};
+    use std::time::Duration;
+    let fs = Arc::new(MockFs::new().with_files(&[("/data/old", b"x")]));
+    assert!(matches!(
+        PathWatch::open(fs.clone(), "/data", false, None),
+        Err(FsError::NotSupported(_))
+    ));
+    let watch =
+        PathWatch::open(fs.clone(), "/data", false, Some(Duration::from_millis(10))).unwrap();
+    fs.pipe_file("/data/new", b"new").unwrap();
+    let next = || watch.wait(Some(Duration::from_secs(2))).unwrap().unwrap();
+    let event = next();
+    assert_eq!(event.path, "/data/new");
+    assert_eq!(event.kind, ChangeKind::Created);
+    fs.pipe_file("/data/new", b"longer").unwrap();
+    assert_eq!(next().kind, ChangeKind::Modified);
+    fs.rm_file("/data/new").unwrap();
+    assert_eq!(next().kind, ChangeKind::Removed);
+    watch.cancel();
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn recursive_watch_tolerates_a_directory_disappearing_before_listing() {
+    use crate::{ChangeKind, PathWatch};
+    use std::time::Duration;
+
+    let fs = Arc::new(MockFs::new().with_files(&[("/data/day/a", b"x")]));
+    // The parent listing still reports "day" but listing "day" returns NotFound.
+    fs.dirs.lock().unwrap().retain(|dir| dir != "/data/day");
+    let watch =
+        PathWatch::open(fs.clone(), "/data", true, Some(Duration::from_millis(10))).unwrap();
+    fs.mkdir("/data/day", false).unwrap();
+    let next = || watch.wait(Some(Duration::from_secs(2))).unwrap().unwrap();
+    for path in ["/data/day", "/data/day/a"] {
+        let event = next();
+        assert_eq!(event.kind, ChangeKind::Created);
+        assert_eq!(event.path, path);
+    }
+}

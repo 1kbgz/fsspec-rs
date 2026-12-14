@@ -30,6 +30,10 @@ pub use git::GitFs;
 mod local;
 mod memory;
 mod ranges;
+#[cfg(not(target_arch = "wasm32"))]
+mod watch;
+#[cfg(not(target_arch = "wasm32"))]
+pub use watch::{ChangeKind, PathEvent, PathWatch, WatchSender};
 #[cfg(all(feature = "async", not(target_arch = "wasm32")))]
 mod runtime;
 #[cfg(all(feature = "s3", not(target_arch = "wasm32")))]

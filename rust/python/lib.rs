@@ -13,6 +13,8 @@ mod objects;
 #[cfg(not(target_arch = "wasm32"))]
 mod s3;
 mod types;
+#[cfg(not(target_arch = "wasm32"))]
+mod watch;
 mod wrapper;
 
 pub use local::{RustLocalFile, RustLocalFs};
@@ -23,6 +25,8 @@ pub use types::{PyFileInfo, PyFileType};
 
 #[pymodule]
 fn fsspec_rs(py: Python, m: &Bound<PyModule>) -> PyResult<()> {
+    #[cfg(not(target_arch = "wasm32"))]
+    m.add_class::<watch::RustPathWatch>()?;
     m.add_class::<io::PyValidator>()?;
     m.add_class::<io::PyMatch>()?;
     m.add_class::<io::PyMissing>()?;

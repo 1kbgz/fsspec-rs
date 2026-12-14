@@ -541,3 +541,19 @@ fn operation_error_metadata_round_trips() {
         1
     );
 }
+
+#[test]
+fn foreign_memory_watch_receives_and_cancels_notifications() {
+    let (fs, path) = url_to_fs("memory:///watch/target", &FsOptions::new()).unwrap();
+    let watch = fs.watch(&path, false).unwrap();
+    fs.pipe_file(&path, b"x").unwrap();
+    let event = watch
+        .wait(Some(std::time::Duration::from_secs(2)))
+        .unwrap()
+        .unwrap();
+    assert_eq!(event.path, path);
+    assert_eq!(event.kind, fsspec_rs::ChangeKind::Created);
+    watch.cancel();
+    assert!(watch.wait(None).unwrap().is_none());
+    fs.rm_file(&path).unwrap();
+}

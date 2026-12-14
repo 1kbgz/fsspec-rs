@@ -259,6 +259,12 @@ fn resolve_exclusive_create<F: FileSystem + ?Sized>(
 }
 
 pub trait FileSystem {
+    /// Subscribe to native changes. Use PathWatch::open for opt-in polling.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn watch(&self, _path: &str, _recursive: bool) -> FsResult<crate::PathWatch> {
+        Err(FsError::NotSupported("native path notifications".into()))
+    }
+
     /// Protocol name(s) this filesystem handles (e.g., `["file", "local"]`).
     fn protocol(&self) -> &[&str];
 

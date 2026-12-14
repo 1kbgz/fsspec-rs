@@ -148,6 +148,10 @@ impl Drop for ForeignFileSystem {
 }
 
 impl FileSystem for ForeignFileSystem {
+    fn watch(&self, path: &str, recursive: bool) -> FsResult<fsspec_rs::PathWatch> {
+        crate::watch::subscribe(self.handle, path, recursive)
+    }
+
     fn protocol(&self) -> &[&str] {
         &self.protocols
     }

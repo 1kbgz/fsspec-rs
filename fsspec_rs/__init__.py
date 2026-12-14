@@ -14,7 +14,9 @@ if _os.name == "nt" and (_PREFIX / "lib").is_dir():
 # Register with fsspec so protocols are usable immediately after import
 from fsspec.registry import register_implementation as _register
 
+# Re-export Python wrappers
 from fsspec_rs import fsspec_rs as _native
+from fsspec_rs._watch import PathEvent, PathWatch
 from fsspec_rs.fsspec_rs import (
     CancelledError,
     ConflictError,
@@ -36,8 +38,6 @@ from fsspec_rs.fsspec_rs import (
     Validator,
     WriteResult,
 )
-
-# Re-export Python wrappers
 from fsspec_rs.git import GitFileSystem
 from fsspec_rs.local import LocalFile, LocalFileSystem
 from fsspec_rs.memory import MemoryFile, MemoryFileSystem

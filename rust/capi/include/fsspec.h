@@ -99,6 +99,25 @@ typedef int32_t fsspec_status;
 #endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
 
+enum fsspec_watch_kind
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : int32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+  FSSPEC_WATCH_IDLE = 0,
+  FSSPEC_WATCH_CREATED = 1,
+  FSSPEC_WATCH_MODIFIED = 2,
+  FSSPEC_WATCH_REMOVED = 3,
+  FSSPEC_WATCH_RESCAN = 4,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum fsspec_watch_kind fsspec_watch_kind;
+#else
+typedef int32_t fsspec_watch_kind;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
 /**
  * Async context and read-only handles, independent of the synchronous vtables.
  */
@@ -143,6 +162,11 @@ typedef struct fsspec_operation fsspec_operation;
  * Storage options for a filesystem: an opaque string map.
  */
 typedef struct fsspec_options fsspec_options;
+
+/**
+ * Opaque subscription. Cancel concurrent waits before releasing it.
+ */
+typedef struct fsspec_watch fsspec_watch;
 
 /**
  * Null options use 64 operations, 64 MiB buffered bytes and 8 MiB per read.
@@ -1219,6 +1243,37 @@ void fsspec_set_last_error(const char *message, size_t len);
  * Clears the thread's error message.
  */
 void fsspec_clear_last_error(void);
+
+/**
+ * Subscribe to native events. A nonzero poll_interval_ms permits metadata
+ * polling on unsupported backends. The returned handle owns the subscription.
+ */
+fsspec_status fsspec_fs_watch(const struct fsspec_fs *fs,
+                              const char *path,
+                              size_t path_len,
+                              bool recursive,
+                              uint64_t poll_interval_ms,
+                              struct fsspec_watch **out);
+
+/**
+ * Wait up to timeout_ms (UINT64_MAX waits indefinitely). IDLE means timeout
+ * or cancellation. Free the returned path with fsspec_string_free on success.
+ * RESCAN requests a refresh of the root after loss of events.
+ */
+fsspec_status fsspec_watch_next(const struct fsspec_watch *watch,
+                                uint64_t timeout_ms,
+                                fsspec_watch_kind *kind,
+                                struct fsspec_string *path);
+
+/**
+ * Wake pending waits. May run concurrently with fsspec_watch_next.
+ */
+void fsspec_watch_cancel(const struct fsspec_watch *watch);
+
+/**
+ * Release after pending calls return. Null is ignored.
+ */
+void fsspec_watch_release(struct fsspec_watch *watch);
 
 #ifdef __cplusplus
 }  // extern "C"
