@@ -158,6 +158,9 @@
     <a href="#register-a-backend">Register a backend</a>
   </li>
   <li class="fd-toc-item" data-depth="1">
+    <a href="#test-a-native-backend">Test a native backend</a>
+  </li>
+  <li class="fd-toc-item" data-depth="1">
     <a href="#ship-a-wheel-that-links-libfsspec">Ship a wheel that links libfsspec</a>
   </li>
 </ul>
@@ -187,16 +190,15 @@ Rust</label><div class="sd-tab-content docutils" id="sd-tab-item-0-content">
 <p>A Python extension written in Rust depends on <code class="docutils literal notranslate"><span class="pre">fsspec_sys</span></code> for the C API and on
 <code class="docutils literal notranslate"><span class="pre">fsspec_rs</span></code> for the traits:</p>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[dependencies]</span>
-<span class="n">fsspec_rs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"0.2"</span>
-<span class="n">fsspec_sys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"0.2"</span>
+<span class="n">fsspec_rs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"../fsspec-rs/rust"</span><span class="w"> </span><span class="p">}</span>
+<span class="n">fsspec_sys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"../fsspec-rs/rust/sys"</span><span class="w"> </span><span class="p">}</span>
 </pre></div>
 </div>
-<p>Declare the wheel’s library in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> and link the extension to it. This needs a hatch-rs
-release with <code class="docutils literal notranslate"><span class="pre">python-package</span></code> support
-(<a class="reference external" href="https://github.com/python-project-templates/hatch-rs/pull/95">hatch-rs#95</a>), and
-<code class="docutils literal notranslate"><span class="pre">fsspec-rs</span></code> must be a build dependency:</p>
+<p>These paths assume a sibling checkout. For published packages, use matching
+crate versions and a wheel that provides the required symbols. Declare the
+wheel’s library in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> and link the extension to it:</p>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[build-system]</span>
-<span class="n">requires</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"hatchling"</span><span class="p">,</span><span class="w"> </span><span class="s2">"hatch-rs"</span><span class="p">,</span><span class="w"> </span><span class="s2">"fsspec-rs"</span><span class="p">]</span>
+<span class="n">requires</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"hatchling"</span><span class="p">,</span><span class="w"> </span><span class="s2">"hatch-rs&gt;=0.6.1"</span><span class="p">,</span><span class="w"> </span><span class="s2">"fsspec-rs"</span><span class="p">]</span>
 
 <span class="k">[[tool.hatch.build.hooks.hatch-rs.artifacts]]</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"fsspec"</span>
@@ -381,29 +383,33 @@ whatever language it is written in. Register it once, when your library loads.</
 <input checked="checked" id="sd-tab-item-8" name="sd-tab-set-2" type="radio">
 <label aria-controls="sd-tab-item-8-content" class="sd-tab-label" data-sync-group="lang" data-sync-id="rust" for="sd-tab-item-8">
 Rust</label><div class="sd-tab-content docutils" id="sd-tab-item-8-content">
-<p>Register a factory from the extension’s module initializer. Any closure from a path
-and options to a <code class="docutils literal notranslate"><span class="pre">SharedFileSystem</span></code> is a factory:</p>
+<p>Implement <code class="docutils literal notranslate"><span class="pre">FileSystem</span></code> and register a factory in the shared library. Any closure
+from a path and options to a <code class="docutils literal notranslate"><span class="pre">SharedFileSystem</span></code> is a factory. A native plugin can
+export a registration function without depending on Python:</p>
 <div class="highlight-rust notranslate"><div class="highlight"><pre><span></span><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">sync</span><span class="p">::</span><span class="n">Arc</span><span class="p">;</span>
-
 <span class="k">use</span><span class="w"> </span><span class="n">fsspec_rs</span><span class="p">::{</span><span class="n">FsOptions</span><span class="p">,</span><span class="w"> </span><span class="n">FsResult</span><span class="p">,</span><span class="w"> </span><span class="n">SharedFileSystem</span><span class="p">};</span>
-<span class="k">use</span><span class="w"> </span><span class="n">pyo3</span><span class="p">::</span><span class="n">exceptions</span><span class="p">::</span><span class="n">PyRuntimeError</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">pyo3</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">fsspec_sys</span><span class="p">::{</span><span class="n">fsspec_status</span><span class="p">,</span><span class="w"> </span><span class="n">FSSPEC_OK</span><span class="p">};</span>
 
-<span class="cp">#[pymodule]</span>
-<span class="k">fn</span><span class="w"> </span><span class="nf">my_extension</span><span class="p">(</span><span class="n">m</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">Bound</span><span class="o">&lt;'</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="n">PyModule</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">PyResult</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="n">fsspec_sys</span><span class="p">::</span><span class="n">register_filesystem</span><span class="p">(</span>
-<span class="w">        </span><span class="s">"example"</span><span class="p">,</span>
-<span class="w">        </span><span class="o">|</span><span class="n">_path</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="n">options</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">FsOptions</span><span class="o">|</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">FsResult</span><span class="o">&lt;</span><span class="n">SharedFileSystem</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-<span class="w">            </span><span class="nb">Ok</span><span class="p">(</span><span class="n">Arc</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">ExampleFs</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">options</span><span class="p">)</span><span class="o">?</span><span class="p">))</span>
-<span class="w">        </span><span class="p">},</span>
-<span class="w">    </span><span class="p">)</span>
-<span class="w">    </span><span class="p">.</span><span class="n">map_err</span><span class="p">(</span><span class="o">|</span><span class="n">error</span><span class="o">|</span><span class="w"> </span><span class="n">PyRuntimeError</span><span class="p">::</span><span class="n">new_err</span><span class="p">(</span><span class="n">error</span><span class="p">.</span><span class="n">to_string</span><span class="p">()))</span><span class="o">?</span><span class="p">;</span>
-<span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span>
+<span class="cp">#[no_mangle]</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">register_example</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">fsspec_status</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">factory</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">|</span><span class="n">_path</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="n">opts</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">FsOptions</span><span class="o">|</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">FsResult</span><span class="o">&lt;</span><span class="n">SharedFileSystem</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nb">Ok</span><span class="p">(</span><span class="n">Arc</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">ExampleFs</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">opts</span><span class="p">)</span><span class="o">?</span><span class="p">))</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">fsspec_sys</span><span class="p">::</span><span class="n">register_filesystem</span><span class="p">(</span><span class="s">"example"</span><span class="p">,</span><span class="w"> </span><span class="n">factory</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nb">Ok</span><span class="p">(())</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">FSSPEC_OK</span><span class="p">,</span>
+<span class="w">        </span><span class="nb">Err</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">fsspec_sys</span><span class="p">::</span><span class="n">status_code</span><span class="p">(</span><span class="o">&amp;</span><span class="n">error</span><span class="p">),</span>
+<span class="w">    </span><span class="p">}</span>
 <span class="p">}</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">fsspec_sys</span></code> exports <code class="docutils literal notranslate"><span class="pre">ExampleFs</span></code> through the vtables, so C and C++ callers see every
-<code class="docutils literal notranslate"><span class="pre">FileSystem</span></code> method it implements.</p>
+<p>For separate instances per bucket or database, implement <code class="docutils literal notranslate"><span class="pre">FilesystemFactory</span></code>.
+Its <code class="docutils literal notranslate"><span class="pre">instance_scope</span></code> receives the path after <code class="docutils literal notranslate"><span class="pre">://</span></code>. The registry caches instances
+by protocol, scope and storage options. Implement <code class="docutils literal notranslate"><span class="pre">strip_protocol</span></code> to remove the
+scope and <code class="docutils literal notranslate"><span class="pre">unstrip_protocol</span></code> to restore it on paths returned by the backend.</p>
+<p>A Rust host can call <code class="docutils literal notranslate"><span class="pre">fsspec_sys::use_shared_registry()</span></code> at startup to route
+<code class="docutils literal notranslate"><span class="pre">fsspec_rs::register_filesystem</span></code> and <code class="docutils literal notranslate"><span class="pre">fsspec_rs::url_to_fs</span></code> through the same
+library. Call the plugin’s registration function once and keep it loaded while
+the registry holds callbacks.</p>
 </div>
 <input id="sd-tab-item-9" name="sd-tab-set-2" type="radio">
 <label aria-controls="sd-tab-item-9-content" class="sd-tab-label" data-sync-group="lang" data-sync-id="c" for="sd-tab-item-9">
@@ -504,20 +510,56 @@ and return a failing status.</p>
 <input id="sd-tab-item-11" name="sd-tab-set-2" type="radio">
 <label aria-controls="sd-tab-item-11-content" class="sd-tab-label" data-sync-group="lang" data-sync-id="python" for="sd-tab-item-11">
 Python</label><div class="sd-tab-content docutils" id="sd-tab-item-11-content">
-<p>Python code registers a native backend by importing the package whose extension
-registers it, then checks the shared registry:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">fsspec_rs</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">my_package</span>  <span class="c1"># its extension registers "example" when imported</span>
+<p>Expose the plugin to Python fsspec with one subclass per protocol. Import
+<code class="docutils literal notranslate"><span class="pre">fsspec_rs</span></code> first so Windows can find its DLL. Keep the library handle alive
+at module scope in your package:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">ctypes</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">fsspec</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs</span><span class="w"> </span><span class="kn">import</span> <span class="n">RegistryFileSystem</span>
 
-<span class="k">assert</span> <span class="s2">"example"</span> <span class="ow">in</span> <span class="n">fsspec_rs</span><span class="o">.</span><span class="n">fsspec_rs</span><span class="o">.</span><span class="n">protocols</span><span class="p">()</span>
+<span class="n">plugin</span> <span class="o">=</span> <span class="n">ctypes</span><span class="o">.</span><span class="n">CDLL</span><span class="p">(</span><span class="s2">"/path/to/libexample.so"</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">plugin</span><span class="o">.</span><span class="n">register_example</span><span class="p">()</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"Could not register example"</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ExampleFileSystem</span><span class="p">(</span><span class="n">RegistryFileSystem</span><span class="p">):</span>
+    <span class="n">protocol</span> <span class="o">=</span> <span class="s2">"example"</span>
+
+
+<span class="n">fsspec</span><span class="o">.</span><span class="n">register_implementation</span><span class="p">(</span><span class="s2">"example"</span><span class="p">,</span> <span class="n">ExampleFileSystem</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">fsspec</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"example://bucket/file"</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="n">handle</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
 </pre></div>
 </div>
-<p>Import <code class="docutils literal notranslate"><span class="pre">fsspec_rs</span></code> before the package so that, on Windows, its <code class="docutils literal notranslate"><span class="pre">lib/</span></code> directory is on
-the DLL search path.</p>
-<p>A backend written in Python registers with <code class="docutils literal notranslate"><span class="pre">fsspec.register_implementation</span></code> instead.
-It is visible to fsspec but not to <code class="docutils literal notranslate"><span class="pre">libfsspec</span></code>, so native callers cannot open it.</p>
+<p>For automatic discovery, replace the explicit Python registration with an
+entry point. Loading the module must still register the native factory.</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[project.entry-points.</span><span class="s2">"fsspec.specs"</span><span class="k">]</span>
+<span class="n">example</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"my_package:ExampleFileSystem"</span>
+</pre></div>
+</div>
+<p>Pass storage options as strings. Use <code class="docutils literal notranslate"><span class="pre">fs.io_capabilities(url)</span></code> to query a
+specific instance. The adapter resolves each path independently, so one
+filesystem can access multiple buckets or databases.</p>
 </div>
 </div>
+</section>
+<section id="test-a-native-backend">
+<h2>Test a native backend<a class="headerlink" href="#test-a-native-backend" title="Link to this heading">¶</a></h2>
+<p>From a checkout on Linux or macOS, install the local package and run the
+<a class="reference external" href="https://github.com/1kbgz/fsspec-rs/tree/main/examples/native-backend">standalone backend</a>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>.
+sh<span class="w"> </span>examples/native-backend/run.sh
+</pre></div>
+</div>
+<p>The script locates the installed headers and library through Python. A separate
+Rust executable loads the plugin and watches a write without a Python interpreter.
+Then a C client writes a file that Python observes and reopens in the same process.</p>
+<p>Advertise only conditions your backend can enforce atomically in <code class="docutils literal notranslate"><span class="pre">io_capabilities</span></code>.
+Leave write flags false for a read-only instance and reject mutations with
+<code class="docutils literal notranslate"><span class="pre">FsError::NotSupported</span></code>. False flags alone do not establish that a filesystem is
+read-only. A backend may support unconditional writes. Conditional append has
+no capability flag or operation. Implement <code class="docutils literal notranslate"><span class="pre">FileSystem::watch</span></code> for native events.
+Otherwise the default returns <code class="docutils literal notranslate"><span class="pre">NotSupported</span></code>, and callers can opt into polling.</p>
 </section>
 <section id="ship-a-wheel-that-links-libfsspec">
 <h2>Ship a wheel that links libfsspec<a class="headerlink" href="#ship-a-wheel-that-links-libfsspec" title="Link to this heading">¶</a></h2>
@@ -587,6 +629,9 @@ python<span class="w"> </span>-m<span class="w"> </span>zipfile<span class="w"> 
   </li>
   <li class="fd-toc-item" data-depth="1">
     <a href="#register-a-backend">Register a backend</a>
+  </li>
+  <li class="fd-toc-item" data-depth="1">
+    <a href="#test-a-native-backend">Test a native backend</a>
   </li>
   <li class="fd-toc-item" data-depth="1">
     <a href="#ship-a-wheel-that-links-libfsspec">Ship a wheel that links libfsspec</a>

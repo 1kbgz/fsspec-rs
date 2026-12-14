@@ -559,7 +559,15 @@ options are the same as the Rust registry; see
 <h2>Path notifications<a class="headerlink" href="#path-notifications" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">fsspec_fs_watch</span></code> opens an independent subscription. Set <code class="docutils literal notranslate"><span class="pre">poll_interval_ms</span></code> to
 zero to require native notifications. A positive value allows metadata polling
-if the backend returns <code class="docutils literal notranslate"><span class="pre">FSSPEC_NOT_SUPPORTED</span></code>. Existing backend vtables are unchanged.</p>
+if the backend returns <code class="docutils literal notranslate"><span class="pre">FSSPEC_NOT_SUPPORTED</span></code>. The optional trailing
+<code class="docutils literal notranslate"><span class="pre">fsspec_fs_vtable.watch</span></code> callback is absent on older vtables. Their
+<code class="docutils literal notranslate"><span class="pre">struct_size</span></code> keeps them compatible with ABI version 1.</p>
+<p>On success the callback transfers an independent <code class="docutils literal notranslate"><span class="pre">fsspec_watch_provider</span></code> to
+the host. Its handle must outlive the filesystem if needed. The host calls
+<code class="docutils literal notranslate"><span class="pre">next</span></code> on one worker thread. Block until an event or end of stream
+(<code class="docutils literal notranslate"><span class="pre">FSSPEC_WATCH_IDLE</span></code>) and return an owned path. The host may call <code class="docutils literal notranslate"><span class="pre">cancel</span></code>
+concurrently to wake the worker. It calls <code class="docutils literal notranslate"><span class="pre">release</span></code> exactly once after the
+other callbacks finish. Only the provider’s own callbacks may use its handle.</p>
 <p><code class="docutils literal notranslate"><span class="pre">fsspec_watch_next</span></code> writes a change kind and an owned UTF-8 path. Use
 <code class="docutils literal notranslate"><span class="pre">UINT64_MAX</span></code> to wait indefinitely or zero to check the queue immediately.
 <code class="docutils literal notranslate"><span class="pre">FSSPEC_WATCH_IDLE</span></code> indicates timeout or cancellation. On

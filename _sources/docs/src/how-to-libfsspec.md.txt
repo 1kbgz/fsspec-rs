@@ -26,18 +26,17 @@ A Python extension written in Rust depends on `fsspec_sys` for the C API and on
 
 ```toml
 [dependencies]
-fsspec_rs = "0.2"
-fsspec_sys = "0.2"
+fsspec_rs = { path = "../fsspec-rs/rust" }
+fsspec_sys = { path = "../fsspec-rs/rust/sys" }
 ```
 
-Declare the wheel's library in `pyproject.toml` and link the extension to it. This needs a hatch-rs
-release with `python-package` support
-([hatch-rs#95](https://github.com/python-project-templates/hatch-rs/pull/95)), and
-`fsspec-rs` must be a build dependency:
+These paths assume a sibling checkout. For published packages, use matching
+crate versions and a wheel that provides the required symbols. Declare the
+wheel's library in `pyproject.toml` and link the extension to it:
 
 ```toml
 [build-system]
-requires = ["hatchling", "hatch-rs", "fsspec-rs"]
+requires = ["hatchling", "hatch-rs>=0.6.1", "fsspec-rs"]
 
 [[tool.hatch.build.hooks.hatch-rs.artifacts]]
 name = "fsspec"
@@ -245,31 +244,36 @@ sync-group: lang
 ````{tab-item} Rust
 :sync: rust
 
-Register a factory from the extension's module initializer. Any closure from a path
-and options to a `SharedFileSystem` is a factory:
+Implement `FileSystem` and register a factory in the shared library. Any closure
+from a path and options to a `SharedFileSystem` is a factory. A native plugin can
+export a registration function without depending on Python:
 
 ```rust
 use std::sync::Arc;
-
 use fsspec_rs::{FsOptions, FsResult, SharedFileSystem};
-use pyo3::exceptions::PyRuntimeError;
-use pyo3::prelude::*;
+use fsspec_sys::{fsspec_status, FSSPEC_OK};
 
-#[pymodule]
-fn my_extension(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    fsspec_sys::register_filesystem(
-        "example",
-        |_path: &str, options: &FsOptions| -> FsResult<SharedFileSystem> {
-            Ok(Arc::new(ExampleFs::new(options)?))
-        },
-    )
-    .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
-    Ok(())
+#[no_mangle]
+pub extern "C" fn register_example() -> fsspec_status {
+    let factory = |_path: &str, opts: &FsOptions| -> FsResult<SharedFileSystem> {
+        Ok(Arc::new(ExampleFs::new(opts)?))
+    };
+    match fsspec_sys::register_filesystem("example", factory) {
+        Ok(()) => FSSPEC_OK,
+        Err(error) => fsspec_sys::status_code(&error),
+    }
 }
 ```
 
-`fsspec_sys` exports `ExampleFs` through the vtables, so C and C++ callers see every
-`FileSystem` method it implements.
+For separate instances per bucket or database, implement `FilesystemFactory`.
+Its `instance_scope` receives the path after `://`. The registry caches instances
+by protocol, scope and storage options. Implement `strip_protocol` to remove the
+scope and `unstrip_protocol` to restore it on paths returned by the backend.
+
+A Rust host can call `fsspec_sys::use_shared_registry()` at startup to route
+`fsspec_rs::register_filesystem` and `fsspec_rs::url_to_fs` through the same
+library. Call the plugin's registration function once and keep it loaded while
+the registry holds callbacks.
 ````
 
 ````{tab-item} C
@@ -377,23 +381,63 @@ and return a failing status.
 ````{tab-item} Python
 :sync: python
 
-Python code registers a native backend by importing the package whose extension
-registers it, then checks the shared registry:
+Expose the plugin to Python fsspec with one subclass per protocol. Import
+`fsspec_rs` first so Windows can find its DLL. Keep the library handle alive
+at module scope in your package:
 
 ```python
-import fsspec_rs
-import my_package  # its extension registers "example" when imported
+import ctypes
+import fsspec
+from fsspec_rs import RegistryFileSystem
 
-assert "example" in fsspec_rs.fsspec_rs.protocols()
+plugin = ctypes.CDLL("/path/to/libexample.so")
+if plugin.register_example() != 0:
+    raise RuntimeError("Could not register example")
+
+
+class ExampleFileSystem(RegistryFileSystem):
+    protocol = "example"
+
+
+fsspec.register_implementation("example", ExampleFileSystem)
+with fsspec.open("example://bucket/file", "rb") as handle:
+    data = handle.read()
 ```
 
-Import `fsspec_rs` before the package so that, on Windows, its `lib/` directory is on
-the DLL search path.
+For automatic discovery, replace the explicit Python registration with an
+entry point. Loading the module must still register the native factory.
 
-A backend written in Python registers with `fsspec.register_implementation` instead.
-It is visible to fsspec but not to `libfsspec`, so native callers cannot open it.
+```toml
+[project.entry-points."fsspec.specs"]
+example = "my_package:ExampleFileSystem"
+```
+
+Pass storage options as strings. Use `fs.io_capabilities(url)` to query a
+specific instance. The adapter resolves each path independently, so one
+filesystem can access multiple buckets or databases.
 ````
 `````
+
+## Test a native backend
+
+From a checkout on Linux or macOS, install the local package and run the
+[standalone backend](https://github.com/1kbgz/fsspec-rs/tree/main/examples/native-backend):
+
+```bash
+pip install .
+sh examples/native-backend/run.sh
+```
+
+The script locates the installed headers and library through Python. A separate
+Rust executable loads the plugin and watches a write without a Python interpreter.
+Then a C client writes a file that Python observes and reopens in the same process.
+
+Advertise only conditions your backend can enforce atomically in `io_capabilities`.
+Leave write flags false for a read-only instance and reject mutations with
+`FsError::NotSupported`. False flags alone do not establish that a filesystem is
+read-only. A backend may support unconditional writes. Conditional append has
+no capability flag or operation. Implement `FileSystem::watch` for native events.
+Otherwise the default returns `NotSupported`, and callers can opt into polling.
 
 ## Ship a wheel that links libfsspec
 

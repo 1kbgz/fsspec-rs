@@ -165,7 +165,16 @@ options are the same as the Rust registry; see
 
 `fsspec_fs_watch` opens an independent subscription. Set `poll_interval_ms` to
 zero to require native notifications. A positive value allows metadata polling
-if the backend returns `FSSPEC_NOT_SUPPORTED`. Existing backend vtables are unchanged.
+if the backend returns `FSSPEC_NOT_SUPPORTED`. The optional trailing
+`fsspec_fs_vtable.watch` callback is absent on older vtables. Their
+`struct_size` keeps them compatible with ABI version 1.
+
+On success the callback transfers an independent `fsspec_watch_provider` to
+the host. Its handle must outlive the filesystem if needed. The host calls
+`next` on one worker thread. Block until an event or end of stream
+(`FSSPEC_WATCH_IDLE`) and return an owned path. The host may call `cancel`
+concurrently to wake the worker. It calls `release` exactly once after the
+other callbacks finish. Only the provider's own callbacks may use its handle.
 
 `fsspec_watch_next` writes a change kind and an owned UTF-8 path. Use
 `UINT64_MAX` to wait indefinitely or zero to check the queue immediately.
