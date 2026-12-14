@@ -18,6 +18,11 @@ use fsspec_rs::{S3ClientOptions, S3Config};
 /// copy of the backends.
 pub const LINKED_TO_LIBFSSPEC: bool = cfg!(feature = "capi");
 
+#[cfg(not(feature = "capi"))]
+pub use fsspec_rs::url_to_fs;
+#[cfg(feature = "capi")]
+pub use fsspec_sys::url_to_fs;
+
 #[cfg(feature = "capi")]
 mod route {
     use fsspec_rs::{FsOptions, FsResult, S3ClientOptions, S3Config, SharedFileSystem};

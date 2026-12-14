@@ -557,3 +557,29 @@ fn foreign_memory_watch_receives_and_cancels_notifications() {
     assert!(watch.wait(None).unwrap().is_none());
     fs.rm_file(&path).unwrap();
 }
+
+#[test]
+fn exported_watch_outlives_the_filesystem_and_forwards_changes() {
+    use fsspec_rs::{ChangeKind, MemoryFs};
+    use std::time::Duration;
+    let memory = Arc::new(MemoryFs::new());
+    let raw = export_filesystem(memory.clone()).unwrap();
+    let fs = unsafe { ForeignFileSystem::from_raw(raw) }.unwrap();
+    let watch = fs.watch("/feed", true).unwrap();
+    drop(fs);
+    memory.pipe_file("/other", b"ignored").unwrap();
+    memory.pipe_file("/feed/day/part", b"one").unwrap();
+    memory.pipe_file("/feed/day/part", b"two").unwrap();
+    memory.rm_file("/feed/day/part").unwrap();
+    for kind in [
+        ChangeKind::Created,
+        ChangeKind::Modified,
+        ChangeKind::Removed,
+    ] {
+        let event = watch.wait(Some(Duration::from_secs(3))).unwrap().unwrap();
+        assert_eq!(event.kind, kind);
+        assert_eq!(event.path, "/feed/day/part");
+    }
+    watch.cancel();
+    assert!(watch.wait(None).unwrap().is_none());
+}

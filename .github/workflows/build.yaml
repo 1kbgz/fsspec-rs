@@ -96,6 +96,10 @@ jobs:
         run: make build
         if: matrix.target == 'native'
 
+      - name: Test external Rust backend with C and Python
+        run: sh examples/native-backend/run.sh
+        if: matrix.platform.name == 'ubuntu-24.04' && matrix.python.primary && matrix.target == 'native'
+
       - name: Start MinIO
         run: make minio-start
         if: matrix.platform.os == 'ubuntu-24.04'

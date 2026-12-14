@@ -410,6 +410,21 @@ typedef struct fsspec_fs_factory {
 } fsspec_fs_factory;
 
 /**
+ * Provider-owned watch. All three callbacks are required. The opaque handle
+ * must only be passed to these callbacks. next blocks until an event or end
+ * (IDLE), returning an owned path as for fsspec_watch_next. cancel must wake
+ * a concurrent next. release runs once after the last callback returns.
+ */
+typedef struct fsspec_watch_provider {
+  struct fsspec_watch *handle;
+  fsspec_status (*next)(const struct fsspec_watch *handle,
+                        fsspec_watch_kind *kind,
+                        struct fsspec_string *path);
+  void (*cancel)(const struct fsspec_watch *handle);
+  void (*release)(struct fsspec_watch *handle);
+} fsspec_watch_provider;
+
+/**
  * A foreign filesystem. `protocol` is a NUL-terminated, comma-separated list
  * such as `"file,local"`; `root_marker` and `sep` may be null. The
  * operations mirror the `FileSystem` primitives; everything else is derived
@@ -493,6 +508,15 @@ typedef struct fsspec_fs_vtable {
                                          size_t ranges_len,
                                          const struct fsspec_range_read_options *options,
                                          struct fsspec_range_read_result *out);
+  /**
+   * Optional native subscription. On success transfer an independent provider
+   * to the caller. The filesystem may be released before the subscription.
+   */
+  fsspec_status (*watch)(void *data,
+                         const char *path,
+                         size_t path_len,
+                         bool recursive,
+                         struct fsspec_watch_provider *out);
 } fsspec_fs_vtable;
 
 /**
