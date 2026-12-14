@@ -6,25 +6,28 @@ use fsspec_rs::{ChangeKind, FsResult, PathEvent, PathWatch};
 
 use crate::ffi;
 use crate::foreign::take_string;
-use crate::types::{fsspec_fs, fsspec_watch, fsspec_watch_kind::*};
-use crate::util::{arg, check, null_string};
+use crate::types::fsspec_watch_kind::*;
+use crate::types::*;
+use crate::util::{arg, check, invalid, null_string};
 
 struct Handle {
-    raw: *mut fsspec_watch,
+    provider: fsspec_watch_provider,
 }
 // Only one worker reads. Cancellation can run concurrently with that read.
 unsafe impl Send for Handle {}
 unsafe impl Sync for Handle {}
 impl Drop for Handle {
     fn drop(&mut self) {
-        unsafe { ffi::fsspec_watch_release(self.raw) };
+        if let Some(release) = self.provider.release {
+            unsafe { release(self.provider.handle) };
+        }
     }
 }
 
 struct Cancel(Arc<Handle>);
 impl Drop for Cancel {
     fn drop(&mut self) {
-        unsafe { ffi::fsspec_watch_cancel(self.0.raw) };
+        unsafe { self.0.provider.cancel.unwrap()(self.0.provider.handle) };
     }
 }
 
@@ -33,7 +36,7 @@ impl Handle {
         let mut kind = FSSPEC_WATCH_IDLE;
         let mut path = null_string();
         check(
-            unsafe { ffi::fsspec_watch_next(self.raw, u64::MAX, &mut kind, &mut path) },
+            unsafe { self.provider.next.unwrap()(self.provider.handle, &mut kind, &mut path) },
             "fsspec_watch_next",
         )?;
         let path = unsafe { take_string(path) };
@@ -55,18 +58,47 @@ pub(crate) fn subscribe(fs: *const fsspec_fs, path: &str, recursive: bool) -> Fs
         unsafe { ffi::fsspec_fs_watch(fs, name, len, recursive, 0, &mut raw) },
         "fsspec_fs_watch",
     )?;
-    let handle = Arc::new(Handle { raw });
-    let cancel = Cancel(handle.clone());
-    let (sender, watch) = PathWatch::channel(path);
-    std::thread::Builder::new().spawn(move || loop {
-        match handle.next() {
-            Ok(Some(event)) => sender.send(event),
-            Ok(None) => break,
-            Err(error) => {
-                sender.fail(error);
-                break;
-            }
+    unsafe extern "C" fn next(
+        handle: *const fsspec_watch,
+        kind: *mut fsspec_watch_kind,
+        path: *mut fsspec_string,
+    ) -> fsspec_status {
+        ffi::fsspec_watch_next(handle, u64::MAX, kind, path)
+    }
+    let provider = fsspec_watch_provider {
+        handle: raw,
+        next: Some(next),
+        cancel: Some(ffi::fsspec_watch_cancel),
+        release: Some(ffi::fsspec_watch_release),
+    };
+    unsafe { provider.into_watch(path) }
+}
+
+impl fsspec_watch_provider {
+    /// Transfer an independent subscription to a Rust watch.
+    ///
+    /// # Safety
+    /// The provider must obey the callback and ownership contract in fsspec.h.
+    pub unsafe fn into_watch(self, path: &str) -> FsResult<PathWatch> {
+        let handle = Arc::new(Handle { provider: self });
+        if handle.provider.next.is_none()
+            || handle.provider.cancel.is_none()
+            || handle.provider.release.is_none()
+        {
+            return Err(invalid("incomplete watch provider"));
         }
-    })?;
-    Ok(watch.with_guard(cancel))
+        let cancel = Cancel(handle.clone());
+        let (sender, watch) = PathWatch::channel(path);
+        std::thread::Builder::new().spawn(move || loop {
+            match handle.next() {
+                Ok(Some(event)) => sender.send(event),
+                Ok(None) => break,
+                Err(error) => {
+                    sender.fail(error);
+                    break;
+                }
+            }
+        })?;
+        Ok(watch.with_guard(cancel))
+    }
 }

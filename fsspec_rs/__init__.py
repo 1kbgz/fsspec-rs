@@ -16,6 +16,7 @@ from fsspec.registry import register_implementation as _register
 
 # Re-export Python wrappers
 from fsspec_rs import fsspec_rs as _native
+from fsspec_rs._registry import RegistryFileSystem
 from fsspec_rs._watch import PathEvent, PathWatch
 from fsspec_rs.fsspec_rs import (
     CancelledError,

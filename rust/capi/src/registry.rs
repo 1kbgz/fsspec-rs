@@ -183,6 +183,24 @@ impl ForeignFileSystem {
 }
 
 impl FileSystem for ForeignFileSystem {
+    fn watch(&self, path: &str, recursive: bool) -> FsResult<fsspec_rs::PathWatch> {
+        let call = self.vtable.watch.ok_or_else(|| self.missing("watch"))?;
+        let mut provider = fsspec_sys::fsspec_watch_provider::default();
+        check(
+            unsafe {
+                call(
+                    self.data,
+                    path.as_ptr().cast(),
+                    path.len(),
+                    recursive,
+                    &mut provider,
+                )
+            },
+            "foreign watch",
+        )?;
+        unsafe { provider.into_watch(path) }
+    }
+
     fn protocol(&self) -> &[&str] {
         &self.protocols
     }

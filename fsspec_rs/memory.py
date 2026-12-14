@@ -2,10 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from fsspec.spec import AbstractBufferedFile
-
 from fsspec_rs._conditions import pipe_file as _pipe_file, reject_unsupported_conditions
-from fsspec_rs._files import FileSystem
+from fsspec_rs._files import FileSystem, _NativeFile
 from fsspec_rs._ranges import cat_ranges as _cat_ranges
 from fsspec_rs.fsspec_rs import IoCapabilities, Match, Missing, RangeReadResult, ReadResult, RustMemoryFs, WriteResult
 
@@ -169,7 +167,7 @@ class MemoryFileSystem(FileSystem):
         return self._rust.put_file(lpath, self._strip_protocol(rpath))
 
 
-class MemoryFile(AbstractBufferedFile):
+class MemoryFile(_NativeFile):
     """File-like wrapper delegating to the Rust ``RustMemoryFile``."""
 
     def __init__(self, fs: MemoryFileSystem, path: str, mode: str = "rb", cache_type=None, block_size=None, **kwargs):
@@ -182,72 +180,7 @@ class MemoryFile(AbstractBufferedFile):
             open_kwargs["cache_type"] = cache_type
         if block_size is not None:
             open_kwargs["block_size"] = block_size
-        self._rust_file = fs._rust.open(path, mode, **open_kwargs)
-        self.path = path
-        self.mode = mode
-        self.fs = fs
-        # Do NOT call super().__init__() — we are a thin wrapper, and
-        # AbstractBufferedFile's __init__ tries to call size() etc.
-        # which does not apply for write-mode files. Instead we just
-        # set the minimum attributes that __repr__ et al. need.
-        self.blocksize = 0
-        self.loc = 0
-
-    # io.RawIOBase-like interface
-
-    def read(self, length: int = -1) -> bytes:
-        data = bytes(self._rust_file.read(length))
-        self.loc += len(data)
-        return data
-
-    def write(self, data: bytes) -> int:
-        n = self._rust_file.write(data)
-        self.loc += n
-        return n
-
-    def seek(self, loc: int, whence: int = 0) -> int:
-        pos = self._rust_file.seek(loc, whence)
-        self.loc = pos
-        return pos
-
-    def tell(self) -> int:
-        return self._rust_file.tell()
-
-    def flush(self, force: bool = False):
-        self._rust_file.flush()
-
-    def close(self):
-        self._rust_file.close()
-
-    def discard(self):
-        """Discard pending writes and close; direct local writes cannot be undone."""
-        self._rust_file.discard()
-
-    def __del__(self):
-        if not self.closed:
-            self.discard()
-
-    @property
-    def closed(self) -> bool:
-        return self._rust_file is None or self._rust_file.closed
-
-    def readable(self) -> bool:
-        return "r" in self.mode
-
-    def writable(self) -> bool:
-        return "w" in self.mode or "a" in self.mode or "x" in self.mode
-
-    def seekable(self) -> bool:
-        return True
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc_value, traceback):
-        if exc_type is None:
-            self.close()
-        else:
-            self.discard()
+        super().__init__(fs, path, mode, fs._rust.open(path, mode, **open_kwargs))
 
     def __repr__(self) -> str:
         status = "closed" if self.closed else "open"

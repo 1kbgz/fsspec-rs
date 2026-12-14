@@ -425,6 +425,7 @@ fn local_vtable() -> fsspec_fs_vtable {
         write: None,
         io_capabilities: None,
         read_ranges: None,
+        watch: None,
     }
 }
 
@@ -966,6 +967,10 @@ fn old_vtable_keeps_unconditional_ranges_and_rejects_conditions() {
     unsafe {
         let fs =
             fsspec_sys::ForeignFileSystem::from_raw(fsspec_fs_from_vtable(&vtable, data)).unwrap();
+        assert!(matches!(
+            fs.watch(&path, false),
+            Err(FsError::NotSupported(_))
+        ));
         let ranges = [
             ByteRange {
                 start: Some(2),

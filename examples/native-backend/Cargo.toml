@@ -1,0 +1,12 @@
+[package]
+name = "scratch"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+fsspec_rs = { path = "../../rust" }
+fsspec_sys = { path = "../../rust/sys" }

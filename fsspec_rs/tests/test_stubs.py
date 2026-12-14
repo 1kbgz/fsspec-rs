@@ -25,7 +25,8 @@ def test_stub_lists_the_module_names():
             names.add(node.name)
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             names.add(node.target.id)
-    assert names == _public(dir(compiled))
+    assert names <= set(dir(compiled))
+    assert _public(names) == _public(dir(compiled))
 
 
 def test_stub_lists_each_class_member():

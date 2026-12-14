@@ -10,6 +10,7 @@ mod local;
 mod memory;
 #[cfg(not(target_arch = "wasm32"))]
 mod objects;
+mod registry;
 #[cfg(not(target_arch = "wasm32"))]
 mod s3;
 mod types;
@@ -75,6 +76,7 @@ fn fsspec_rs(py: Python, m: &Bound<PyModule>) -> PyResult<()> {
     errors.set_item("IsADirectory", "IsADirectory")?;
     m.add("error_codes", errors)?;
 
+    m.add_function(wrap_pyfunction!(registry::_resolve_native, m)?)?;
     m.add_function(wrap_pyfunction!(protocols, m)?)?;
     m.add_function(wrap_pyfunction!(linked_to_libfsspec, m)?)?;
 

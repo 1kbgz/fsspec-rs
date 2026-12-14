@@ -152,6 +152,59 @@ unsafe extern "C" fn fs_open(
     })
 }
 
+unsafe extern "C" fn fs_watch(
+    data: *mut c_void,
+    path: *const c_char,
+    len: usize,
+    recursive: bool,
+    out: *mut fsspec_watch_provider,
+) -> fsspec_status {
+    use fsspec_rs::{ChangeKind, PathWatch};
+    use fsspec_watch_kind::*;
+
+    unsafe extern "C" fn next(
+        handle: *const fsspec_watch,
+        kind: *mut fsspec_watch_kind,
+        path: *mut fsspec_string,
+    ) -> fsspec_status {
+        guard(|| {
+            let event = (&*handle.cast::<PathWatch>()).wait(None)?;
+            if let Some(event) = event {
+                kind.write(match event.kind {
+                    ChangeKind::Created => FSSPEC_WATCH_CREATED,
+                    ChangeKind::Modified => FSSPEC_WATCH_MODIFIED,
+                    ChangeKind::Removed => FSSPEC_WATCH_REMOVED,
+                    ChangeKind::Rescan => FSSPEC_WATCH_RESCAN,
+                });
+                path.write(fsspec_string::from_string(event.path));
+            } else {
+                kind.write(FSSPEC_WATCH_IDLE);
+                path.write(fsspec_string::null());
+            }
+            Ok(())
+        })
+    }
+    unsafe extern "C" fn cancel(handle: *const fsspec_watch) {
+        (&*handle.cast::<PathWatch>()).cancel();
+    }
+    unsafe extern "C" fn release(handle: *mut fsspec_watch) {
+        drop(Box::from_raw(handle.cast::<PathWatch>()));
+    }
+    guard(|| {
+        if out.is_null() {
+            return Err(invalid("null watch provider output"));
+        }
+        let watch = fs_data(data).watch(str_arg(path, len)?, recursive)?;
+        out.write(fsspec_watch_provider {
+            handle: Box::into_raw(Box::new(watch)).cast(),
+            next: Some(next),
+            cancel: Some(cancel),
+            release: Some(release),
+        });
+        Ok(())
+    })
+}
+
 unsafe extern "C" fn fs_release(data: *mut c_void) {
     drop(Box::from_raw(data as *mut FsData));
 }
@@ -186,6 +239,7 @@ pub fn export_filesystem(fs: SharedFileSystem) -> FsResult<*mut fsspec_fs> {
         write: Some(fs_write),
         io_capabilities: Some(fs_io_capabilities),
         read_ranges: Some(fs_read_ranges),
+        watch: Some(fs_watch),
     };
     let data = Box::into_raw(Box::new(FsData { fs })) as *mut c_void;
     let handle = unsafe { ffi::fsspec_fs_from_vtable(&vtable, data) };

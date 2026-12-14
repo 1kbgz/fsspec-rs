@@ -496,6 +496,17 @@ pub struct fsspec_fs_vtable {
             out: *mut fsspec_range_read_result,
         ) -> fsspec_operation_status,
     >,
+    /// Optional native subscription. On success transfer an independent provider
+    /// to the caller. The filesystem may be released before the subscription.
+    pub watch: Option<
+        unsafe extern "C" fn(
+            data: *mut c_void,
+            path: *const c_char,
+            path_len: usize,
+            recursive: bool,
+            out: *mut fsspec_watch_provider,
+        ) -> fsspec_status,
+    >,
 }
 
 /// A foreign open file. `read` and `write` move at most `len` bytes and
@@ -807,4 +818,23 @@ pub enum fsspec_watch_kind {
     FSSPEC_WATCH_MODIFIED = 2,
     FSSPEC_WATCH_REMOVED = 3,
     FSSPEC_WATCH_RESCAN = 4,
+}
+
+/// Provider-owned watch. All three callbacks are required. The opaque handle
+/// must only be passed to these callbacks. next blocks until an event or end
+/// (IDLE), returning an owned path as for fsspec_watch_next. cancel must wake
+/// a concurrent next. release runs once after the last callback returns.
+#[repr(C)]
+#[derive(Default)]
+pub struct fsspec_watch_provider {
+    pub handle: *mut fsspec_watch,
+    pub next: Option<
+        unsafe extern "C" fn(
+            handle: *const fsspec_watch,
+            kind: *mut fsspec_watch_kind,
+            path: *mut fsspec_string,
+        ) -> fsspec_status,
+    >,
+    pub cancel: Option<unsafe extern "C" fn(handle: *const fsspec_watch)>,
+    pub release: Option<unsafe extern "C" fn(handle: *mut fsspec_watch)>,
 }
