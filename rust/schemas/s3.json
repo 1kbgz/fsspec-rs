@@ -1,0 +1,139 @@
+{
+  "$defs": {
+    "S3ClientOptions": {
+      "additionalProperties": false,
+      "description": "Transport settings. Timeouts are in seconds.",
+      "properties": {
+        "connect_timeout": {
+          "exclusiveMaximum": 1.8446744073709552e+19,
+          "minimum": 5e-10,
+          "title": "Connect Timeout",
+          "type": "number"
+        },
+        "request_timeout": {
+          "exclusiveMaximum": 1.8446744073709552e+19,
+          "minimum": 5e-10,
+          "title": "Request Timeout",
+          "type": "number"
+        },
+        "max_retries": {
+          "maximum": 18446744073709551615,
+          "minimum": 0,
+          "title": "Max Retries",
+          "type": "integer"
+        },
+        "conditional_multipart": {
+          "title": "Conditional Multipart",
+          "type": "boolean"
+        }
+      },
+      "title": "S3ClientOptions",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Options for one bucket, before native credential and region discovery.",
+  "properties": {
+    "bucket": {
+      "pattern": "^[^/]+$",
+      "title": "Bucket",
+      "type": "string"
+    },
+    "key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Key",
+      "writeOnly": true
+    },
+    "secret": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Secret",
+      "writeOnly": true
+    },
+    "endpoint_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Endpoint Url"
+    },
+    "region": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Region"
+    },
+    "token": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Token",
+      "writeOnly": true
+    },
+    "anon": {
+      "default": false,
+      "title": "Anon",
+      "type": "boolean"
+    },
+    "client_options": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/S3ClientOptions"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "profile": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Profile"
+    }
+  },
+  "required": [
+    "bucket"
+  ],
+  "title": "S3FileSystemOptions",
+  "type": "object"
+}

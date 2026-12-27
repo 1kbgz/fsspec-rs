@@ -55,6 +55,10 @@ impl GitFs {
 
 pub(crate) struct GitFactory;
 impl FilesystemFactory for GitFactory {
+    fn storage_options_schema(&self) -> Option<&str> {
+        Some(include_str!("../schemas/git.json"))
+    }
+
     fn instance_scope(&self, path: &str) -> String {
         let (repo, reference, _) = GitFs::split_url(path);
         // Options may also select a relative repository. Keep those handles scoped to cwd.

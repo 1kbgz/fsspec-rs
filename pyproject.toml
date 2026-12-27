@@ -36,6 +36,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+config = ["pydantic>=2,<3"]
 develop = [
     "build",
     "bump-my-version",
@@ -49,6 +50,7 @@ develop = [
     "mdformat-myst",
     "mdformat-tables>=1",
     "obspec==0.1.0",
+    "pydantic>=2,<3",
     "pytest",
     "pytest-benchmark",
     "pytest-cov",

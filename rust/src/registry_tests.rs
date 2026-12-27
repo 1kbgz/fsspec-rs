@@ -275,3 +275,28 @@ fn s3_transport_and_credentials_scope_cached_instances() {
         ));
     }
 }
+
+#[test]
+fn schema_discovery_tracks_the_registered_factory() {
+    let mut registry = FilesystemRegistry::default();
+    let local = registry.storage_options_schema("file").unwrap();
+    assert_eq!(registry.storage_options_schema("local"), Some(local));
+    assert!(local.contains("auto_mkdir"));
+    assert_eq!(registry.storage_options_schema("unknown"), None);
+    assert_eq!(registry.storage_options_schema("memory"), None);
+    #[cfg(all(feature = "git", not(target_arch = "wasm32")))]
+    assert!(registry
+        .storage_options_schema("git")
+        .unwrap()
+        .contains("writable"));
+    #[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
+    assert!(registry
+        .storage_options_schema("s3")
+        .unwrap()
+        .contains("bucket"));
+
+    registry.register("file", |_: &str, _: &FsOptions| {
+        Ok(Arc::new(LocalFs::new()) as SharedFileSystem)
+    });
+    assert_eq!(registry.storage_options_schema("file"), None);
+}

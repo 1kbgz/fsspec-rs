@@ -29,6 +29,8 @@ class _TextFile(io.TextIOWrapper):
 
 
 class FileSystem(AbstractFileSystem):
+    storage_options_type = None
+
     def watch(self, path: str, *, recursive: bool = False, poll_interval: float | None = None) -> PathWatch:
         """Watch a file or directory. Set poll_interval in seconds to allow metadata polling."""
         watch = getattr(getattr(self, "_rust", None), "watch", None)

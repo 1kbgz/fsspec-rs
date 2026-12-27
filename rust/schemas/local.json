@@ -1,0 +1,13 @@
+{
+  "additionalProperties": false,
+  "description": "Options for local paths.",
+  "properties": {
+    "auto_mkdir": {
+      "default": false,
+      "title": "Auto Mkdir",
+      "type": "boolean"
+    }
+  },
+  "title": "LocalFileSystemOptions",
+  "type": "object"
+}
