@@ -2,7 +2,7 @@
 
 The hatch-rs build hook uses `license-overrides.json` to supply license texts
 that cargo-bundle-licenses 4.2.0 cannot discover. The file contains `r-efi`
-6.0.0, `jni` 0.22.4, `jni-macros` 0.22.4, `jni-sys-macros` 0.4.1,
+6.0.0, `jni` and `jni-macros` 0.22.4 and 0.22.5, `jni-sys-macros` 0.4.1,
 `rustls-platform-verifier-android` 0.2.0, `notify` 8.2.2, `objc2-core-foundation`
 0.3.2, `objc2-core-services` 0.3.2, `base64-simd` 0.8.0 and `vsimd` 0.8.0, matched
 by package name, version and license identifier.
@@ -30,8 +30,9 @@ The jni crates and `rustls-platform-verifier-android` declare `MIT OR Apache-2.0
 and publish no license files. Their overrides use the repository's
 `LICENSE-MIT` and `LICENSE-APACHE` at each published crate's VCS commit:
 
-- [jni 0.22.4](https://github.com/jni-rs/jni-rs/tree/5ae9458a4ec44c5318f37ddc7569c1d4ae8a69e7)
-  and [jni-macros 0.22.4](https://github.com/jni-rs/jni-rs/tree/33045a124105c939d1e2cbdcb5a39e5d868ffa03),
+- [jni 0.22.4](https://github.com/jni-rs/jni-rs/tree/5ae9458a4ec44c5318f37ddc7569c1d4ae8a69e7),
+  [jni-macros 0.22.4](https://github.com/jni-rs/jni-rs/tree/33045a124105c939d1e2cbdcb5a39e5d868ffa03),
+  and [jni and jni-macros 0.22.5](https://github.com/jni-rs/jni-rs/tree/f396f5a9d21583e62df38d78bb66b705167bdde3),
   SHA-256 `fea1d5bf3dd71605ce5d7d2ff695c1837e914c77195e523a86b5391716477960` (MIT) and
   `a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2` (Apache).
 - [jni-sys-macros 0.4.1](https://github.com/jni-rs/jni-sys/tree/64d77b7a5f119d7b55b4e2c169a4668067ff59e6),

@@ -160,7 +160,7 @@
 <h1>Cargo license overrides<a class="headerlink" href="#cargo-license-overrides" title="Link to this heading">¶</a></h1>
 <p>The hatch-rs build hook uses <code class="docutils literal notranslate"><span class="pre">license-overrides.json</span></code> to supply license texts
 that cargo-bundle-licenses 4.2.0 cannot discover. The file contains <code class="docutils literal notranslate"><span class="pre">r-efi</span></code>
-6.0.0, <code class="docutils literal notranslate"><span class="pre">jni</span></code> 0.22.4, <code class="docutils literal notranslate"><span class="pre">jni-macros</span></code> 0.22.4, <code class="docutils literal notranslate"><span class="pre">jni-sys-macros</span></code> 0.4.1,
+6.0.0, <code class="docutils literal notranslate"><span class="pre">jni</span></code> and <code class="docutils literal notranslate"><span class="pre">jni-macros</span></code> 0.22.4 and 0.22.5, <code class="docutils literal notranslate"><span class="pre">jni-sys-macros</span></code> 0.4.1,
 <code class="docutils literal notranslate"><span class="pre">rustls-platform-verifier-android</span></code> 0.2.0, <code class="docutils literal notranslate"><span class="pre">notify</span></code> 8.2.2, <code class="docutils literal notranslate"><span class="pre">objc2-core-foundation</span></code>
 0.3.2, <code class="docutils literal notranslate"><span class="pre">objc2-core-services</span></code> 0.3.2, <code class="docutils literal notranslate"><span class="pre">base64-simd</span></code> 0.8.0 and <code class="docutils literal notranslate"><span class="pre">vsimd</span></code> 0.8.0, matched
 by package name, version and license identifier.
@@ -185,8 +185,9 @@ the original notice retains the “or later” permission.</p>
 and publish no license files. Their overrides use the repository’s
 <code class="docutils literal notranslate"><span class="pre">LICENSE-MIT</span></code> and <code class="docutils literal notranslate"><span class="pre">LICENSE-APACHE</span></code> at each published crate’s VCS commit:</p>
 <ul class="simple">
-<li><p><a class="reference external" href="https://github.com/jni-rs/jni-rs/tree/5ae9458a4ec44c5318f37ddc7569c1d4ae8a69e7">jni 0.22.4</a>
-and <a class="reference external" href="https://github.com/jni-rs/jni-rs/tree/33045a124105c939d1e2cbdcb5a39e5d868ffa03">jni-macros 0.22.4</a>,
+<li><p><a class="reference external" href="https://github.com/jni-rs/jni-rs/tree/5ae9458a4ec44c5318f37ddc7569c1d4ae8a69e7">jni 0.22.4</a>,
+<a class="reference external" href="https://github.com/jni-rs/jni-rs/tree/33045a124105c939d1e2cbdcb5a39e5d868ffa03">jni-macros 0.22.4</a>,
+and <a class="reference external" href="https://github.com/jni-rs/jni-rs/tree/f396f5a9d21583e62df38d78bb66b705167bdde3">jni and jni-macros 0.22.5</a>,
 SHA-256 <code class="docutils literal notranslate"><span class="pre">fea1d5bf3dd71605ce5d7d2ff695c1837e914c77195e523a86b5391716477960</span></code> (MIT) and
 <code class="docutils literal notranslate"><span class="pre">a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2</span></code> (Apache).</p></li>
 <li><p><a class="reference external" href="https://github.com/jni-rs/jni-sys/tree/64d77b7a5f119d7b55b4e2c169a4668067ff59e6">jni-sys-macros 0.4.1</a>,
