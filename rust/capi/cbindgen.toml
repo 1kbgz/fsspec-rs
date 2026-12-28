@@ -13,3 +13,6 @@ prefix_with_name = false
 [parse]
 parse_deps = true
 include = ["fsspec_sys"]
+
+[export]
+include = ["fsspec_fs_factory_with_schema"]

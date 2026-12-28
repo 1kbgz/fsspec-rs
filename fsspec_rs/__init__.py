@@ -2,6 +2,7 @@
 
 __version__ = "0.6.0"
 
+import json as _json
 import os as _os
 from pathlib import Path as _Path
 
@@ -41,7 +42,7 @@ from fsspec_rs.fsspec_rs import (
 )
 from fsspec_rs.git import GitFileSystem, GitFileSystemOptions
 from fsspec_rs.local import LocalFile, LocalFileSystem, LocalFileSystemOptions
-from fsspec_rs.memory import MemoryFile, MemoryFileSystem
+from fsspec_rs.memory import MemoryFile, MemoryFileSystem, MemoryFileSystemOptions
 
 _register("git-rs", GitFileSystem)
 _register("file-rs", LocalFileSystem)
@@ -58,6 +59,12 @@ del _register
 def get_prefix() -> str:
     """The installed package directory, usable as a CMake prefix for libfsspec."""
     return str(_PREFIX)
+
+
+def storage_options_schema(protocol: str) -> dict | bool | None:
+    """Inspect a native registry protocol without opening it."""
+    schema = _native.storage_options_schema(protocol)
+    return None if schema is None else _json.loads(schema)
 
 
 def get_include() -> str:

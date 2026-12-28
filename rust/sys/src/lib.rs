@@ -21,6 +21,7 @@ pub mod ffi;
 mod foreign;
 mod objects;
 pub mod operations;
+mod schema;
 pub mod types;
 mod util;
 mod watch;
@@ -36,6 +37,7 @@ use fsspec_rs::{FilesystemFactory, FsOptions, FsResult, RegistryHooks, SharedFil
 pub use export::{export_file, export_filesystem};
 pub use foreign::{open_options_map, ForeignFile, ForeignFileSystem};
 pub use objects::{s3_with_objects, ForeignObjectStore};
+pub use schema::storage_options_schema;
 pub use types::*;
 pub use util::{check, error_from_status, io_error, status_code, take_last_error};
 

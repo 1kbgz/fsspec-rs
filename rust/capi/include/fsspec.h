@@ -538,6 +538,18 @@ typedef struct fsspec_file_vtable {
   void (*release)(void *data);
 } fsspec_file_vtable;
 
+/**
+ * Optional extension to the v1 factory descriptor. Set `factory.struct_size`
+ * to the size of this whole struct and pass `&factory` to registration.
+ * The owner copies the UTF-8 JSON Schema during registration. A zero length
+ * means no schema. Earlier owners ignore this extension.
+ */
+typedef struct fsspec_fs_factory_with_schema {
+  struct fsspec_fs_factory factory;
+  const char *storage_options_schema;
+  size_t storage_options_schema_len;
+} fsspec_fs_factory_with_schema;
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
@@ -1226,6 +1238,15 @@ fsspec_status fsspec_register_filesystem(const char *protocol,
  * factory struct is copied.
  */
 fsspec_status fsspec_register_fallback(const struct fsspec_fs_factory *factory);
+
+/**
+ * Inspect a registered factory without opening it. On success `out` is a
+ * JSON Schema string (free it with `fsspec_string_free`), or a null string if
+ * the protocol is unknown or the factory publishes no schema.
+ */
+fsspec_status fsspec_storage_options_schema(const char *protocol,
+                                            size_t protocol_len,
+                                            struct fsspec_string *out);
 
 /**
  * The registered protocols in sorted order.

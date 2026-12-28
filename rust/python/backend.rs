@@ -24,6 +24,20 @@ pub use fsspec_rs::url_to_fs;
 pub use fsspec_sys::url_to_fs;
 
 #[cfg(feature = "capi")]
+pub use fsspec_sys::storage_options_schema;
+
+#[cfg(not(feature = "capi"))]
+pub fn storage_options_schema(protocol: &str) -> FsResult<Option<String>> {
+    use std::sync::PoisonError;
+
+    Ok(fsspec_rs::DEFAULT_FILESYSTEMS
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .storage_options_schema(protocol)
+        .map(str::to_owned))
+}
+
+#[cfg(feature = "capi")]
 mod route {
     use fsspec_rs::{FsOptions, FsResult, S3ClientOptions, S3Config, SharedFileSystem};
 

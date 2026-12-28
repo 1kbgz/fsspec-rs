@@ -429,11 +429,28 @@ pub(crate) fn register_fallback(factory: Option<BoxedFactory>) -> FsResult<()> {
 }
 
 pub(crate) fn register_factory(protocol: &str, factory: BoxedFactory) -> FsResult<()> {
-    let descriptor = factory_descriptor(factory);
+    let schema = factory.storage_options_schema().map(str::to_owned);
+    let mut descriptor = factory_descriptor(factory);
     let data = descriptor.data;
     let (protocol_ptr, protocol_len) = arg(protocol);
-    let status =
-        unsafe { ffi::fsspec_register_filesystem(protocol_ptr, protocol_len, &descriptor) };
+    let status = unsafe {
+        if let Some(schema) = schema.as_deref() {
+            descriptor.struct_size = size_of::<fsspec_fs_factory_with_schema>();
+            let (storage_options_schema, storage_options_schema_len) = arg(schema);
+            let extended = fsspec_fs_factory_with_schema {
+                factory: descriptor,
+                storage_options_schema,
+                storage_options_schema_len,
+            };
+            ffi::fsspec_register_filesystem(
+                protocol_ptr,
+                protocol_len,
+                ptr::from_ref(&extended).cast(),
+            )
+        } else {
+            ffi::fsspec_register_filesystem(protocol_ptr, protocol_len, &descriptor)
+        }
+    };
     if status != FSSPEC_OK {
         unsafe { factory_release(data) };
     }

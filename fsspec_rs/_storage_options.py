@@ -27,6 +27,11 @@ def _options(cls):
 
 
 @_options
+class MemoryFileSystemOptions:
+    """Options for the shared in-memory store."""
+
+
+@_options
 class LocalFileSystemOptions:
     """Options for local paths."""
 

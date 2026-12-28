@@ -78,6 +78,7 @@ fn fsspec_rs(py: Python, m: &Bound<PyModule>) -> PyResult<()> {
 
     m.add_function(wrap_pyfunction!(registry::_resolve_native, m)?)?;
     m.add_function(wrap_pyfunction!(protocols, m)?)?;
+    m.add_function(wrap_pyfunction!(storage_options_schema, m)?)?;
     m.add_function(wrap_pyfunction!(linked_to_libfsspec, m)?)?;
 
     // In a Python process every fsspec backend is reachable from the registry.
@@ -90,6 +91,11 @@ fn fsspec_rs(py: Python, m: &Bound<PyModule>) -> PyResult<()> {
 #[pyfunction]
 fn protocols() -> PyResult<Vec<String>> {
     backend::protocols().map_err(types::fs_error_to_pyerr)
+}
+
+#[pyfunction]
+fn storage_options_schema(protocol: &str) -> PyResult<Option<String>> {
+    backend::storage_options_schema(protocol).map_err(types::fs_error_to_pyerr)
 }
 
 /// Whether the extension reaches the backends through the shared libfsspec

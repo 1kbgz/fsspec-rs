@@ -11,6 +11,10 @@ extern "C" {
 fn main() {
     fsspec_sys::use_shared_registry();
     assert_eq!(unsafe { register_scratch() }, FSSPEC_OK);
+    let schema = fsspec_sys::storage_options_schema("scratch").unwrap();
+    if let Some(schema) = schema {
+        assert!(schema.contains(r#""additionalProperties":false"#));
+    }
 
     let options = FsOptions::new();
     let (reader, root) = fsspec_rs::url_to_fs("scratch://first/", &options).unwrap();

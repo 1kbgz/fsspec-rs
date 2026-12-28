@@ -15,8 +15,8 @@ use fsspec_rs::{
 };
 use fsspec_sys::types::{
     fsspec_bytes, fsspec_file, fsspec_file_info, fsspec_file_info_list, fsspec_file_vtable,
-    fsspec_fs, fsspec_fs_factory, fsspec_fs_vtable, fsspec_options, fsspec_status, fsspec_string,
-    fsspec_string_list,
+    fsspec_fs, fsspec_fs_factory, fsspec_fs_factory_with_schema, fsspec_fs_vtable, fsspec_options,
+    fsspec_status, fsspec_string, fsspec_string_list,
 };
 
 use crate::file::FileData;
@@ -78,12 +78,17 @@ unsafe fn cstr_field(pointer: *const c_char, default: &str) -> String {
 
 struct ForeignFactory {
     factory: fsspec_fs_factory,
+    schema: Option<String>,
 }
 
 unsafe impl Send for ForeignFactory {}
 unsafe impl Sync for ForeignFactory {}
 
 impl FilesystemFactory for ForeignFactory {
+    fn storage_options_schema(&self) -> Option<&str> {
+        self.schema.as_deref()
+    }
+
     fn create(&self, path: &str, options: &FsOptions) -> FsResult<SharedFileSystem> {
         let create = self.factory.create.ok_or_else(|| {
             FsError::NotSupported("foreign factory has no create function".to_string())
@@ -629,11 +634,28 @@ pub unsafe extern "C" fn fsspec_register_filesystem(
         if protocol.is_empty() {
             return Err(invalid("protocol is empty"));
         }
-        let factory = copy_versioned(factory, "factory")?;
+        let base = copy_versioned(factory, "factory")?;
+        let schema = if base.struct_size >= size_of::<fsspec_fs_factory_with_schema>() {
+            let extended = ptr::read_unaligned(factory.cast::<fsspec_fs_factory_with_schema>());
+            let len = extended.storage_options_schema_len;
+            if len == 0 {
+                None
+            } else {
+                Some(str_arg(extended.storage_options_schema, len)?.to_owned())
+            }
+        } else {
+            None
+        };
         DEFAULT_FILESYSTEMS
             .write()
             .unwrap_or_else(PoisonError::into_inner)
-            .register(protocol, ForeignFactory { factory });
+            .register(
+                protocol,
+                ForeignFactory {
+                    factory: base,
+                    schema,
+                },
+            );
         Ok(())
     })
 }
@@ -651,6 +673,7 @@ pub unsafe extern "C" fn fsspec_register_fallback(
         } else {
             Some(ForeignFactory {
                 factory: copy_versioned(factory, "factory")?,
+                schema: None,
             })
         };
         DEFAULT_FILESYSTEMS
@@ -658,6 +681,32 @@ pub unsafe extern "C" fn fsspec_register_fallback(
             .unwrap_or_else(PoisonError::into_inner)
             .set_fallback(factory);
         Ok(())
+    })
+}
+
+/// Inspect a registered factory without opening it. On success `out` is a
+/// JSON Schema string (free it with `fsspec_string_free`), or a null string if
+/// the protocol is unknown or the factory publishes no schema.
+#[no_mangle]
+pub unsafe extern "C" fn fsspec_storage_options_schema(
+    protocol: *const c_char,
+    protocol_len: usize,
+    out: *mut fsspec_string,
+) -> fsspec_status {
+    guard(|| {
+        if out.is_null() {
+            return Err(invalid("schema output pointer is null"));
+        }
+        let protocol = str_arg(protocol, protocol_len)?;
+        let schema = DEFAULT_FILESYSTEMS
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .storage_options_schema(protocol)
+            .map(str::to_owned);
+        write_out(
+            out,
+            schema.map_or_else(fsspec_string::null, fsspec_string::from_string),
+        )
     })
 }
 
