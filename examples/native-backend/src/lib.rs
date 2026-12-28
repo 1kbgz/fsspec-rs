@@ -10,6 +10,10 @@ use fsspec_sys::{fsspec_status, FSSPEC_OK};
 struct ScratchFactory;
 
 impl FilesystemFactory for ScratchFactory {
+    fn storage_options_schema(&self) -> Option<&str> {
+        Some(r#"{"type":"object","properties":{},"additionalProperties":false}"#)
+    }
+
     fn instance_scope(&self, path: &str) -> String {
         path.split('/').next().unwrap().to_owned()
     }
@@ -97,7 +101,8 @@ impl FileSystem for Scratch {
 
 #[no_mangle]
 pub extern "C" fn register_scratch() -> fsspec_status {
-    match fsspec_sys::register_filesystem("scratch", ScratchFactory) {
+    fsspec_sys::use_shared_registry();
+    match fsspec_rs::try_register_filesystem("scratch", ScratchFactory) {
         Ok(()) => FSSPEC_OK,
         Err(error) => fsspec_sys::status_code(&error),
     }

@@ -130,6 +130,49 @@ fn url_errors_carry_messages() {
 }
 
 #[test]
+fn exported_factory_schema_is_visible_to_the_owner() {
+    struct OptionsFactory;
+    impl FilesystemFactory for OptionsFactory {
+        fn create(&self, _: &str, _: &FsOptions) -> FsResult<SharedFileSystem> {
+            panic!("discovery must not open a filesystem");
+        }
+        fn storage_options_schema(&self) -> Option<&str> {
+            Some(r#"{"type":"object","additionalProperties":false}"#)
+        }
+    }
+    fn schema(protocol: &str) -> Option<String> {
+        let (name, len) = arg(protocol);
+        let mut output = fsspec::fsspec_string::null();
+        assert_eq!(
+            unsafe { fsspec::fsspec_storage_options_schema(name, len, &mut output) },
+            fsspec::FSSPEC_OK
+        );
+        (!output.data.is_null()).then(|| unsafe {
+            let schema = output.as_str().into_owned();
+            output.free();
+            schema
+        })
+    }
+    for alias in ["schema-test", "schema-test-alias"] {
+        register_filesystem(alias, OptionsFactory).unwrap();
+        assert_eq!(
+            schema(alias).as_deref(),
+            Some(r#"{"type":"object","additionalProperties":false}"#)
+        );
+    }
+    register_filesystem(
+        "schema-test",
+        |_: &str, _: &FsOptions| -> FsResult<SharedFileSystem> { unreachable!() },
+    )
+    .unwrap();
+    assert_eq!(schema("schema-test"), None);
+    assert!(schema("schema-test-alias").is_some());
+    assert_eq!(schema("unregistered-schema-test"), None);
+    assert_eq!(schema("file"), schema("local"));
+    assert!(schema("memory").unwrap().contains(r#""properties": {}"#));
+}
+
+#[test]
 fn exported_backend_is_reachable_from_both_registries() {
     let factory = |_path: &str, options: &FsOptions| -> fsspec_rs::FsResult<SharedFileSystem> {
         let auto_mkdir = options

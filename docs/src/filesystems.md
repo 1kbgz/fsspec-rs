@@ -59,6 +59,11 @@ dataclasses. Install `fsspec-rs[config]` to request this dependency.
 JSON Schema. Without Pydantic v2, the classes use standard dataclasses and
 validate their fields in Python.
 
+Use `fsspec_rs.storage_options_schema(protocol)` to inspect the native registry
+without opening a filesystem. Pass the registered native name, such as `"file"`
+or `"memory"`. The function returns decoded JSON Schema, or `None` if the factory
+or its schema is absent or the loaded shared library lacks schema lookup.
+
 `fs.storage_options` remains fsspec's dictionary of constructor arguments.
 It can contain explicit credentials. Avoid logging it or the output of
 `dataclasses.asdict(options)`.

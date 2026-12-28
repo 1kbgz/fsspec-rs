@@ -531,6 +531,47 @@ fn foreign_backend_registers_and_resolves_through_the_registry() {
 }
 
 #[test]
+fn factory_schema_tail_requires_its_full_size_and_is_copied() {
+    let mut schema = Vec::from(br#"{"type":"object"}"#);
+    let mut descriptor = fsspec_fs_factory_with_schema {
+        factory: fsspec_fs_factory {
+            struct_size: size_of::<fsspec_fs_factory_with_schema>() - 1,
+            abi_version: FSSPEC_ABI_VERSION,
+            data: ptr::null_mut(),
+            create: None,
+            instance_scope: None,
+            release: None,
+        },
+        storage_options_schema: schema.as_ptr().cast(),
+        storage_options_schema_len: schema.len(),
+    };
+    let (protocol, len) = arg("versioned-schema-test");
+    let mut out = fsspec_string::null();
+    assert_eq!(
+        unsafe { fsspec_register_filesystem(protocol, len, ptr::from_ref(&descriptor).cast()) },
+        FSSPEC_OK
+    );
+    assert_eq!(
+        unsafe { fsspec_storage_options_schema(protocol, len, &mut out) },
+        FSSPEC_OK
+    );
+    assert!(out.data.is_null());
+
+    descriptor.factory.struct_size += 1;
+    assert_eq!(
+        unsafe { fsspec_register_filesystem(protocol, len, ptr::from_ref(&descriptor).cast()) },
+        FSSPEC_OK
+    );
+    schema.fill(b' ');
+    assert_eq!(
+        unsafe { fsspec_storage_options_schema(protocol, len, &mut out) },
+        FSSPEC_OK
+    );
+    assert_eq!(unsafe { out.as_str() }, r#"{"type":"object"}"#);
+    unsafe { out.free() };
+}
+
+#[test]
 fn versioned_structs_are_checked() {
     let mut factory = fsspec_fs_factory {
         struct_size: size_of::<fsspec_fs_factory>(),

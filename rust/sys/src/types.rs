@@ -350,6 +350,18 @@ pub struct fsspec_fs_factory {
     pub release: Option<unsafe extern "C" fn(data: *mut c_void)>,
 }
 
+/// Optional extension to the v1 factory descriptor. Set `factory.struct_size`
+/// to the size of this whole struct and pass `&factory` to registration.
+/// The owner copies the UTF-8 JSON Schema during registration. A zero length
+/// means no schema. Earlier owners ignore this extension.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct fsspec_fs_factory_with_schema {
+    pub factory: fsspec_fs_factory,
+    pub storage_options_schema: *const c_char,
+    pub storage_options_schema_len: usize,
+}
+
 /// A foreign filesystem. `protocol` is a NUL-terminated, comma-separated list
 /// such as `"file,local"`; `root_marker` and `sep` may be null. The
 /// operations mirror the `FileSystem` primitives; everything else is derived

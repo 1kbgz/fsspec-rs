@@ -2,6 +2,7 @@
 
 __version__ = "0.6.0"
 
+import json as _json
 import os as _os
 from pathlib import Path as _Path
 
@@ -58,6 +59,12 @@ del _register
 def get_prefix() -> str:
     """The installed package directory, usable as a CMake prefix for libfsspec."""
     return str(_PREFIX)
+
+
+def storage_options_schema(protocol: str) -> dict | bool | None:
+    """Inspect a native registry protocol without opening it."""
+    schema = _native.storage_options_schema(protocol)
+    return None if schema is None else _json.loads(schema)
 
 
 def get_include() -> str:

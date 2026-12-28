@@ -6,12 +6,13 @@ from pathlib import Path
 
 import fsspec
 
-from fsspec_rs import PathEvent, RegistryFileSystem
+from fsspec_rs import PathEvent, RegistryFileSystem, storage_options_schema
 
 directory = Path(sys.argv[1])
 # Keep the plugin loaded while the registry holds its factory and callbacks.
 plugin = ctypes.CDLL(str(directory / ("libscratch.dylib" if sys.platform == "darwin" else "libscratch.so")))
 assert plugin.register_scratch() == 0
+assert storage_options_schema("scratch") == {"type": "object", "properties": {}, "additionalProperties": False}
 client = ctypes.CDLL(str(directory / "write.so"))
 client.write_from_c.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
 

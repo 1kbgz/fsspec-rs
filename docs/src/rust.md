@@ -449,6 +449,11 @@ The schemas describe typed inputs shared with Python. To use S3 options
 with `url_to_fs`, put the bucket in the URL, flatten `client_options` into
 the options map, omit nulls and encode values as strings. The native
 `virtual_hosted_style_request` option is specific to the Rust registry.
+
+For a shared `libfsspec` registry, use `fsspec_sys::storage_options_schema`.
+It returns the selected factory's owned JSON Schema or `Ok(None)` when metadata
+or lookup support is unavailable. `fsspec_sys` forwards an exported
+`FilesystemFactory`'s schema when the owner supports it.
 The backend still checks credential combinations at construction time.
 
 `DEFAULT_FILESYSTEMS` is a process-wide registry. The `register_filesystem` and

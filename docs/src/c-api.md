@@ -137,6 +137,20 @@ options are the same as the Rust registry; see
 | `instance_scope` | Optional. Returns the part of the path that needs its own instance, such as a bucket.          |
 | `release`        | Optional. Called with `data` when the registry drops the factory, such as when it is replaced. |
 
+To register a factory with a connection schema, use
+`fsspec_fs_factory_with_schema`. Set the embedded `factory.struct_size` to
+`sizeof(fsspec_fs_factory_with_schema)` and pass `&descriptor.factory` to
+`fsspec_register_filesystem`. The owner copies the UTF-8 JSON Schema during
+registration. A zero schema length means no metadata. Earlier ABI v1 owners
+ignore the extra fields.
+
+`fsspec_storage_options_schema(protocol, protocol_len, out)` returns the
+registered factory's schema without creating a filesystem. Release a returned
+string with `fsspec_string_free`. If the protocol or its schema is absent, `out`
+has a null `data` pointer. The fallback factory is not consulted. If your client
+also runs against earlier ABI v1 owners, resolve this optional symbol at runtime
+and treat a missing symbol as unavailable metadata.
+
 ## Filesystems
 
 `fsspec_fs *` is a reference-counted handle.

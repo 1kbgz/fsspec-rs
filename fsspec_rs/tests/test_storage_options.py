@@ -13,6 +13,7 @@ import fsspec
 import pytest
 from fsspec.config import conf
 
+import fsspec_rs
 from fsspec_rs import (
     GitFileSystem,
     GitFileSystemOptions,
@@ -23,6 +24,14 @@ from fsspec_rs import (
     S3FileSystem,
     S3FileSystemOptions,
 )
+
+
+def test_native_registry_storage_options_schema():
+    local = fsspec_rs.storage_options_schema("file")
+    assert "auto_mkdir" in local["properties"]
+    assert local == fsspec_rs.storage_options_schema("local")
+    assert fsspec_rs.storage_options_schema("memory")["properties"] == {}
+    assert fsspec_rs.storage_options_schema("unregistered-native-protocol") is None
 
 
 def test_local_storage_options(tmp_path):
