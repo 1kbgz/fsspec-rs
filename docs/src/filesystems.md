@@ -25,13 +25,17 @@ with fsspec.open("file-rs:///tmp/example.txt", "rb") as f:
 Look up `storage_options_type` on the filesystem class to inspect or validate
 options before opening a filesystem. The local, Git and S3 classes expose
 `LocalFileSystemOptions`, `GitFileSystemOptions` and `S3FileSystemOptions`.
-The memory backend takes no backend-specific options and returns `None`.
+The memory backend takes no backend-specific options and exposes the empty
+`MemoryFileSystemOptions` dataclass. `None` means the backend did not publish an
+option model, as with `RegistryFileSystem` by default.
 
 ```python
 from dataclasses import fields
 
 import fsspec
 from fsspec_rs import S3FileSystemOptions
+
+assert fields(fsspec.get_filesystem_class("memory-rs").storage_options_type) == ()
 
 cls = fsspec.get_filesystem_class("s3-rs")
 assert cls.storage_options_type is S3FileSystemOptions
