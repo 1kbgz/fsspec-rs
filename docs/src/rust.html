@@ -732,7 +732,11 @@ a schema. The local, Git and S3 factories embed the schemas in <code class="docu
 <p>The schemas describe typed inputs shared with Python. To use S3 options
 with <code class="docutils literal notranslate"><span class="pre">url_to_fs</span></code>, put the bucket in the URL, flatten <code class="docutils literal notranslate"><span class="pre">client_options</span></code> into
 the options map, omit nulls and encode values as strings. The native
-<code class="docutils literal notranslate"><span class="pre">virtual_hosted_style_request</span></code> option is specific to the Rust registry.
+<code class="docutils literal notranslate"><span class="pre">virtual_hosted_style_request</span></code> option is specific to the Rust registry.</p>
+<p>For a shared <code class="docutils literal notranslate"><span class="pre">libfsspec</span></code> registry, use <code class="docutils literal notranslate"><span class="pre">fsspec_sys::storage_options_schema</span></code>.
+It returns the selected factory’s owned JSON Schema or <code class="docutils literal notranslate"><span class="pre">Ok(None)</span></code> when metadata
+or lookup support is unavailable. <code class="docutils literal notranslate"><span class="pre">fsspec_sys</span></code> forwards an exported
+<code class="docutils literal notranslate"><span class="pre">FilesystemFactory</span></code>’s schema when the owner supports it.
 The backend still checks credential combinations at construction time.</p>
 <p><code class="docutils literal notranslate"><span class="pre">DEFAULT_FILESYSTEMS</span></code> is a process-wide registry. The <code class="docutils literal notranslate"><span class="pre">register_filesystem</span></code> and
 <code class="docutils literal notranslate"><span class="pre">url_to_fs</span></code> functions use it.</p>

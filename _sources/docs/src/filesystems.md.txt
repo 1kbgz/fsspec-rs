@@ -25,13 +25,17 @@ with fsspec.open("file-rs:///tmp/example.txt", "rb") as f:
 Look up `storage_options_type` on the filesystem class to inspect or validate
 options before opening a filesystem. The local, Git and S3 classes expose
 `LocalFileSystemOptions`, `GitFileSystemOptions` and `S3FileSystemOptions`.
-The memory backend takes no backend-specific options and returns `None`.
+The memory backend takes no backend-specific options and exposes the empty
+`MemoryFileSystemOptions` dataclass. `None` means the backend did not publish an
+option model, as with `RegistryFileSystem` by default.
 
 ```python
 from dataclasses import fields
 
 import fsspec
 from fsspec_rs import S3FileSystemOptions
+
+assert fields(fsspec.get_filesystem_class("memory-rs").storage_options_type) == ()
 
 cls = fsspec.get_filesystem_class("s3-rs")
 assert cls.storage_options_type is S3FileSystemOptions
@@ -54,6 +58,11 @@ dataclasses. Install `fsspec-rs[config]` to request this dependency.
 `pydantic.TypeAdapter(S3FileSystemOptions).json_schema()` returns the model's
 JSON Schema. Without Pydantic v2, the classes use standard dataclasses and
 validate their fields in Python.
+
+Use `fsspec_rs.storage_options_schema(protocol)` to inspect the native registry
+without opening a filesystem. Pass the registered native name, such as `"file"`
+or `"memory"`. The function returns decoded JSON Schema, or `None` if the factory
+or its schema is absent or the loaded shared library lacks schema lookup.
 
 `fs.storage_options` remains fsspec's dictionary of constructor arguments.
 It can contain explicit credentials. Avoid logging it or the output of

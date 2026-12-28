@@ -490,6 +490,18 @@ options are the same as the Rust registry; see
 </tr>
 </tbody>
 </table>
+<p>To register a factory with a connection schema, use
+<code class="docutils literal notranslate"><span class="pre">fsspec_fs_factory_with_schema</span></code>. Set the embedded <code class="docutils literal notranslate"><span class="pre">factory.struct_size</span></code> to
+<code class="docutils literal notranslate"><span class="pre">sizeof(fsspec_fs_factory_with_schema)</span></code> and pass <code class="docutils literal notranslate"><span class="pre">&amp;descriptor.factory</span></code> to
+<code class="docutils literal notranslate"><span class="pre">fsspec_register_filesystem</span></code>. The owner copies the UTF-8 JSON Schema during
+registration. A zero schema length means no metadata. Earlier ABI v1 owners
+ignore the extra fields.</p>
+<p><code class="docutils literal notranslate"><span class="pre">fsspec_storage_options_schema(protocol,</span> <span class="pre">protocol_len,</span> <span class="pre">out)</span></code> returns the
+registered factory’s schema without creating a filesystem. Release a returned
+string with <code class="docutils literal notranslate"><span class="pre">fsspec_string_free</span></code>. If the protocol or its schema is absent, <code class="docutils literal notranslate"><span class="pre">out</span></code>
+has a null <code class="docutils literal notranslate"><span class="pre">data</span></code> pointer. The fallback factory is not consulted. If your client
+also runs against earlier ABI v1 owners, resolve this optional symbol at runtime
+and treat a missing symbol as unavailable metadata.</p>
 </section>
 <section id="filesystems">
 <h2>Filesystems<a class="headerlink" href="#filesystems" title="Link to this heading">¶</a></h2>

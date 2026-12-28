@@ -231,11 +231,15 @@ Importing <code class="docutils literal notranslate"><span class="pre">fsspec_rs
 <p>Look up <code class="docutils literal notranslate"><span class="pre">storage_options_type</span></code> on the filesystem class to inspect or validate
 options before opening a filesystem. The local, Git and S3 classes expose
 <code class="docutils literal notranslate"><span class="pre">LocalFileSystemOptions</span></code>, <code class="docutils literal notranslate"><span class="pre">GitFileSystemOptions</span></code> and <code class="docutils literal notranslate"><span class="pre">S3FileSystemOptions</span></code>.
-The memory backend takes no backend-specific options and returns <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+The memory backend takes no backend-specific options and exposes the empty
+<code class="docutils literal notranslate"><span class="pre">MemoryFileSystemOptions</span></code> dataclass. <code class="docutils literal notranslate"><span class="pre">None</span></code> means the backend did not publish an
+option model, as with <code class="docutils literal notranslate"><span class="pre">RegistryFileSystem</span></code> by default.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">fields</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">fsspec</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs</span><span class="w"> </span><span class="kn">import</span> <span class="n">S3FileSystemOptions</span>
+
+<span class="k">assert</span> <span class="n">fields</span><span class="p">(</span><span class="n">fsspec</span><span class="o">.</span><span class="n">get_filesystem_class</span><span class="p">(</span><span class="s2">"memory-rs"</span><span class="p">)</span><span class="o">.</span><span class="n">storage_options_type</span><span class="p">)</span> <span class="o">==</span> <span class="p">()</span>
 
 <span class="bp">cls</span> <span class="o">=</span> <span class="n">fsspec</span><span class="o">.</span><span class="n">get_filesystem_class</span><span class="p">(</span><span class="s2">"s3-rs"</span><span class="p">)</span>
 <span class="k">assert</span> <span class="bp">cls</span><span class="o">.</span><span class="n">storage_options_type</span> <span class="ow">is</span> <span class="n">S3FileSystemOptions</span>
@@ -257,6 +261,10 @@ dataclasses. Install <code class="docutils literal notranslate"><span class="pre
 <code class="docutils literal notranslate"><span class="pre">pydantic.TypeAdapter(S3FileSystemOptions).json_schema()</span></code> returns the model’s
 JSON Schema. Without Pydantic v2, the classes use standard dataclasses and
 validate their fields in Python.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">fsspec_rs.storage_options_schema(protocol)</span></code> to inspect the native registry
+without opening a filesystem. Pass the registered native name, such as <code class="docutils literal notranslate"><span class="pre">&quot;file&quot;</span></code>
+or <code class="docutils literal notranslate"><span class="pre">&quot;memory&quot;</span></code>. The function returns decoded JSON Schema, or <code class="docutils literal notranslate"><span class="pre">None</span></code> if the factory
+or its schema is absent or the loaded shared library lacks schema lookup.</p>
 <p><code class="docutils literal notranslate"><span class="pre">fs.storage_options</span></code> remains fsspec’s dictionary of constructor arguments.
 It can contain explicit credentials. Avoid logging it or the output of
 <code class="docutils literal notranslate"><span class="pre">dataclasses.asdict(options)</span></code>.</p>
