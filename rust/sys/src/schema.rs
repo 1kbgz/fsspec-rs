@@ -2,7 +2,7 @@ use std::ffi::{c_char, c_void};
 
 use fsspec_rs::FsResult;
 
-use crate::{arg, check, ffi, foreign, fsspec_status, fsspec_string};
+use crate::{arg, check, foreign, fsspec_status, fsspec_string};
 
 type Lookup = unsafe extern "C" fn(*const c_char, usize, *mut fsspec_string) -> fsspec_status;
 
@@ -26,6 +26,8 @@ pub fn storage_options_schema(protocol: &str) -> FsResult<Option<String>> {
 fn lookup() -> Option<Lookup> {
     use std::ffi::c_int;
     use std::mem::{transmute, MaybeUninit};
+
+    use crate::ffi;
 
     #[repr(C)]
     struct DlInfo {
@@ -75,6 +77,15 @@ fn lookup() -> Option<Lookup> {
 fn lookup() -> Option<Lookup> {
     use std::{mem::transmute, ptr};
 
+    extern "C" {
+        // The import library already provides this slot for the mandatory
+        // entry point. Taking the function's address can give a caller thunk
+        // instead of the address in the DLL.
+        #[cfg_attr(target_arch = "x86", link_name = "\x01__imp__fsspec_protocols")]
+        #[cfg_attr(not(target_arch = "x86"), link_name = "__imp_fsspec_protocols")]
+        static IMPORTED_PROTOCOLS: *const c_void;
+    }
+
     #[link(name = "kernel32")]
     extern "system" {
         fn GetModuleHandleExW(flags: u32, address: *const c_void, module: *mut *mut c_void) -> i32;
@@ -84,17 +95,19 @@ fn lookup() -> Option<Lookup> {
     const UNCHANGED_REFCOUNT: u32 = 2;
     const FROM_ADDRESS: u32 = 4;
     unsafe {
+        let anchor = IMPORTED_PROTOCOLS;
         let mut owner = ptr::null_mut();
-        if GetModuleHandleExW(
-            UNCHANGED_REFCOUNT | FROM_ADDRESS,
-            ffi::fsspec_protocols as *const c_void,
-            &mut owner,
-        ) == 0
+        if anchor.is_null()
+            || GetModuleHandleExW(UNCHANGED_REFCOUNT | FROM_ADDRESS, anchor, &mut owner) == 0
         {
             return None;
         }
         let symbol = GetProcAddress(owner, c"fsspec_storage_options_schema".as_ptr());
-        (!symbol.is_null()).then(|| transmute::<*mut c_void, Lookup>(symbol))
+        let mut found = ptr::null_mut();
+        let same_owner = !symbol.is_null()
+            && GetModuleHandleExW(UNCHANGED_REFCOUNT | FROM_ADDRESS, symbol, &mut found) != 0
+            && found == owner;
+        same_owner.then(|| transmute::<*mut c_void, Lookup>(symbol))
     }
 }
 
