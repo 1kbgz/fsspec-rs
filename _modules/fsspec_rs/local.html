@@ -571,6 +571,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs._conditions</span><span class="w"> </span><span class="kn">import</span> <span class="n">pipe_file</span> <span class="k">as</span> <span class="n">_pipe_file</span><span class="p">,</span> <span class="n">reject_unsupported_conditions</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs._files</span><span class="w"> </span><span class="kn">import</span> <span class="n">FileSystem</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs._ranges</span><span class="w"> </span><span class="kn">import</span> <span class="n">cat_ranges</span> <span class="k">as</span> <span class="n">_cat_ranges</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs._storage_options</span><span class="w"> </span><span class="kn">import</span> <span class="n">LocalFileSystemOptions</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs.fsspec_rs</span><span class="w"> </span><span class="kn">import</span> <span class="n">IoCapabilities</span><span class="p">,</span> <span class="n">Match</span><span class="p">,</span> <span class="n">Missing</span><span class="p">,</span> <span class="n">RangeReadResult</span><span class="p">,</span> <span class="n">ReadResult</span><span class="p">,</span> <span class="n">RustLocalFs</span><span class="p">,</span> <span class="n">WriteResult</span>
 
 <span class="n">_WINDOWS</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span>
@@ -597,6 +598,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    which owns the ``("file", "local")`` protocol names.</span>
 <span class="sd">    """</span>
 
+    <span class="n">storage_options_type</span> <span class="o">=</span> <span class="n">LocalFileSystemOptions</span>
     <span class="n">protocol</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"file-rs"</span><span class="p">,</span> <span class="s2">"local-rs"</span><span class="p">)</span>
     <span class="n">local_file</span> <span class="o">=</span> <span class="kc">True</span>
 
@@ -618,8 +620,9 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">auto_mkdir</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">storage_options</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">**</span><span class="n">storage_options</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_rust</span> <span class="o">=</span> <span class="n">RustLocalFs</span><span class="p">(</span><span class="n">auto_mkdir</span><span class="o">=</span><span class="n">auto_mkdir</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">auto_mkdir</span> <span class="o">=</span> <span class="n">auto_mkdir</span>
+        <span class="n">options</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">storage_options_type</span><span class="p">(</span><span class="n">auto_mkdir</span><span class="o">=</span><span class="n">auto_mkdir</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">auto_mkdir</span> <span class="o">=</span> <span class="n">options</span><span class="o">.</span><span class="n">auto_mkdir</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rust</span> <span class="o">=</span> <span class="n">RustLocalFs</span><span class="p">(</span><span class="n">auto_mkdir</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">auto_mkdir</span><span class="p">)</span>
 
     <span class="c1"># Core primitives — delegated to Rust</span>
 

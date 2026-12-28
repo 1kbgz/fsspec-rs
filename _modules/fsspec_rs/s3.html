@@ -564,6 +564,7 @@ window.runMermaid = runMermaid;</script>
 <span></span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">conf</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec.spec</span><span class="w"> </span><span class="kn">import</span> <span class="n">AbstractBufferedFile</span>
@@ -571,7 +572,13 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs._conditions</span><span class="w"> </span><span class="kn">import</span> <span class="n">pipe_file</span> <span class="k">as</span> <span class="n">_pipe_file</span><span class="p">,</span> <span class="n">reject_unsupported_conditions</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs._files</span><span class="w"> </span><span class="kn">import</span> <span class="n">FileSystem</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs._ranges</span><span class="w"> </span><span class="kn">import</span> <span class="n">cat_ranges</span> <span class="k">as</span> <span class="n">_cat_ranges</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs._storage_options</span><span class="w"> </span><span class="kn">import</span> <span class="n">S3ClientOptions</span><span class="p">,</span> <span class="n">S3FileSystemOptions</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec_rs.fsspec_rs</span><span class="w"> </span><span class="kn">import</span> <span class="n">IoCapabilities</span><span class="p">,</span> <span class="n">Match</span><span class="p">,</span> <span class="n">Missing</span><span class="p">,</span> <span class="n">RangeReadResult</span><span class="p">,</span> <span class="n">ReadResult</span><span class="p">,</span> <span class="n">RustS3Fs</span><span class="p">,</span> <span class="n">WriteResult</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_S3Defaults</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__get__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">instance</span><span class="p">,</span> <span class="n">owner</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"s3"</span><span class="p">,</span> <span class="p">{})</span>
 
 
 <div class="viewcode-block" id="S3FileSystem">
@@ -597,7 +604,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    create-only multipart completion. Typed writes always disable automatic retries.</span>
 <span class="sd">    """</span>
 
+    <span class="n">storage_options_type</span> <span class="o">=</span> <span class="n">S3FileSystemOptions</span>
     <span class="n">protocol</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"s3-rs"</span><span class="p">,)</span>
+    <span class="c1"># fsspec already includes s3-rs defaults in the cache key, but we also read s3.</span>
+    <span class="n">_s3_defaults</span> <span class="o">=</span> <span class="n">_S3Defaults</span><span class="p">()</span>
+    <span class="n">_extra_tokenize_attributes</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_s3_defaults"</span><span class="p">,)</span>
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_strip_protocol</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">path</span><span class="p">):</span>
@@ -643,30 +654,32 @@ window.runMermaid = runMermaid;</script>
         <span class="n">token</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">anon</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">client_kwargs</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">client_options</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">client_options</span><span class="p">:</span> <span class="n">S3ClientOptions</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">**</span><span class="n">storage_options</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">**</span><span class="n">storage_options</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">bucket</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">bucket</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"bucket is required unless it is provided by an s3-rs:// URL"</span><span class="p">)</span>
 
         <span class="c1"># Merge from fsspec.config.conf (populated by FSSPEC_S3_* env vars)</span>
-        <span class="n">s3_conf</span> <span class="o">=</span> <span class="n">conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"s3"</span><span class="p">,</span> <span class="p">{})</span>
+        <span class="n">s3_conf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_s3_defaults</span>
         <span class="k">if</span> <span class="n">profile</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">secret</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">token</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">anon</span><span class="p">:</span>
                 <span class="n">profile</span> <span class="o">=</span> <span class="n">s3_conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"profile"</span><span class="p">)</span>
             <span class="n">key</span> <span class="o">=</span> <span class="n">s3_conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"key"</span><span class="p">)</span>
             <span class="n">secret</span> <span class="o">=</span> <span class="n">s3_conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"secret"</span><span class="p">)</span>
             <span class="n">token</span> <span class="o">=</span> <span class="n">s3_conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"token"</span><span class="p">)</span>
-        <span class="n">endpoint_url</span> <span class="o">=</span> <span class="n">endpoint_url</span> <span class="ow">or</span> <span class="n">s3_conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"endpoint_url"</span><span class="p">)</span>
-        <span class="n">region</span> <span class="o">=</span> <span class="n">region</span> <span class="ow">or</span> <span class="n">s3_conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"region"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">endpoint_url</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">""</span><span class="p">):</span>
+            <span class="n">endpoint_url</span> <span class="o">=</span> <span class="n">s3_conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"endpoint_url"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">region</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">""</span><span class="p">):</span>
+            <span class="n">region</span> <span class="o">=</span> <span class="n">s3_conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"region"</span><span class="p">)</span>
 
         <span class="c1"># Also honour client_kwargs.endpoint_url (s3fs convention)</span>
-        <span class="k">if</span> <span class="n">client_kwargs</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">endpoint_url</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">client_kwargs</span> <span class="ow">and</span> <span class="n">endpoint_url</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">""</span><span class="p">):</span>
             <span class="n">endpoint_url</span> <span class="o">=</span> <span class="n">client_kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"endpoint_url"</span><span class="p">)</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">_rust</span> <span class="o">=</span> <span class="n">RustS3Fs</span><span class="p">(</span>
+        <span class="n">options</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">storage_options_type</span><span class="p">(</span>
             <span class="n">bucket</span><span class="o">=</span><span class="n">bucket</span><span class="p">,</span>
             <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span>
             <span class="n">secret</span><span class="o">=</span><span class="n">secret</span><span class="p">,</span>
@@ -677,7 +690,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">client_options</span><span class="o">=</span><span class="n">client_options</span><span class="p">,</span>
             <span class="n">profile</span><span class="o">=</span><span class="n">profile</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">bucket</span> <span class="o">=</span> <span class="n">bucket</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rust</span> <span class="o">=</span> <span class="n">RustS3Fs</span><span class="p">(</span><span class="o">**</span><span class="n">asdict</span><span class="p">(</span><span class="n">options</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bucket</span> <span class="o">=</span> <span class="n">options</span><span class="o">.</span><span class="n">bucket</span>
 
     <span class="c1"># Core primitives — delegated to Rust</span>
 

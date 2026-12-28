@@ -158,6 +158,9 @@
     <a href="#fsspec_rs.LocalFileSystem">LocalFileSystem</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
+    <a href="#fsspec_rs.LocalFileSystem.storage_options_type">LocalFileSystem.storage_options_type</a>
+  </li>
+  <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.LocalFileSystem.protocol">LocalFileSystem.protocol</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
@@ -321,6 +324,9 @@
   </li>
   <li class="fd-toc-item" data-depth="2">
     <a href="#fsspec_rs.S3FileSystem">S3FileSystem</a>
+  </li>
+  <li class="fd-toc-item" data-depth="3">
+    <a href="#fsspec_rs.S3FileSystem.storage_options_type">S3FileSystem.storage_options_type</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.S3FileSystem.protocol">S3FileSystem.protocol</a>
@@ -630,8 +636,14 @@
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">GitFileSystem</span></code></p></td>
 <td><p>Read committed Git files, or write one file per commit on a named bare branch.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#fsspec_rs.LocalFileSystem" title="fsspec_rs.LocalFileSystem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LocalFileSystem</span></code></a></p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">GitFileSystemOptions</span></code></p></td>
+<td><p>Repository and revision to open after resolving URL and path aliases.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#fsspec_rs.LocalFileSystem" title="fsspec_rs.LocalFileSystem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LocalFileSystem</span></code></a></p></td>
 <td><p>Local filesystem backed by the Rust <code class="docutils literal notranslate"><span class="pre">LocalFs</span></code> implementation.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">LocalFileSystemOptions</span></code></p></td>
+<td><p>Options for local paths.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#fsspec_rs.LocalFile" title="fsspec_rs.LocalFile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LocalFile</span></code></a></p></td>
 <td><p>File-like wrapper delegating to the Rust <code class="docutils literal notranslate"><span class="pre">RustLocalFile</span></code>.</p></td>
@@ -639,13 +651,16 @@
 <tr class="row-even"><td><p><a class="reference internal" href="#fsspec_rs.S3FileSystem" title="fsspec_rs.S3FileSystem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">S3FileSystem</span></code></a></p></td>
 <td><p>S3 filesystem backed by the Rust <code class="docutils literal notranslate"><span class="pre">S3Fs</span></code> implementation.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#fsspec_rs.S3File" title="fsspec_rs.S3File"><code class="xref py py-obj docutils literal notranslate"><span class="pre">S3File</span></code></a></p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">S3FileSystemOptions</span></code></p></td>
+<td><p>Options for one bucket, before native credential and region discovery.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#fsspec_rs.S3File" title="fsspec_rs.S3File"><code class="xref py py-obj docutils literal notranslate"><span class="pre">S3File</span></code></a></p></td>
 <td><p>File-like wrapper delegating to the Rust <code class="docutils literal notranslate"><span class="pre">RustS3File</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#fsspec_rs.FileInfo" title="fsspec_rs.FileInfo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FileInfo</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#fsspec_rs.FileInfo" title="fsspec_rs.FileInfo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FileInfo</span></code></a></p></td>
 <td><p>Python-visible file metadata, analogous to the dict returned by fsspec's info().</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#fsspec_rs.FileType" title="fsspec_rs.FileType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FileType</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#fsspec_rs.FileType" title="fsspec_rs.FileType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FileType</span></code></a></p></td>
 <td><p>Python-visible enum for file types.</p></td>
 </tr>
 </tbody>
@@ -683,6 +698,12 @@
 <p>The protocol is registered as <code class="docutils literal notranslate"><span class="pre">(&quot;file-rs&quot;,</span> <span class="pre">&quot;local-rs&quot;)</span></code> so it can
 coexist with the pure-Python <code class="docutils literal notranslate"><span class="pre">fsspec.implementations.local.LocalFileSystem</span></code>
 which owns the <code class="docutils literal notranslate"><span class="pre">(&quot;file&quot;,</span> <span class="pre">&quot;local&quot;)</span></code> protocol names.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="fsspec_rs.LocalFileSystem.storage_options_type">
+<span class="sig-name descname"><span class="pre">storage_options_type</span></span><a class="headerlink" href="#fsspec_rs.LocalFileSystem.storage_options_type" title="Link to this definition">¶</a></dt>
+<dd><p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">LocalFileSystemOptions</span></code></p>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="fsspec_rs.LocalFileSystem.protocol">
 <span class="sig-name descname"><span class="pre">protocol</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('file-rs',</span> <span class="pre">'local-rs')</span></em><a class="headerlink" href="#fsspec_rs.LocalFileSystem.protocol" title="Link to this definition">¶</a></dt>
@@ -1339,6 +1360,12 @@ environment variables)</p></li>
 <code class="docutils literal notranslate"><span class="pre">client_options</span></code> accepts <code class="docutils literal notranslate"><span class="pre">connect_timeout</span></code> and <code class="docutils literal notranslate"><span class="pre">request_timeout</span></code> in
 seconds, <code class="docutils literal notranslate"><span class="pre">max_retries</span></code>, and <code class="docutils literal notranslate"><span class="pre">conditional_multipart</span></code> for endpoints supporting
 create-only multipart completion. Typed writes always disable automatic retries.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="fsspec_rs.S3FileSystem.storage_options_type">
+<span class="sig-name descname"><span class="pre">storage_options_type</span></span><a class="headerlink" href="#fsspec_rs.S3FileSystem.storage_options_type" title="Link to this definition">¶</a></dt>
+<dd><p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">S3FileSystemOptions</span></code></p>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="fsspec_rs.S3FileSystem.protocol">
 <span class="sig-name descname"><span class="pre">protocol</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('s3-rs',)</span></em><a class="headerlink" href="#fsspec_rs.S3FileSystem.protocol" title="Link to this definition">¶</a></dt>
@@ -2554,6 +2581,9 @@ blocks are allowed to be. Disallows further writing to this file.</p>
     <a href="#fsspec_rs.LocalFileSystem">LocalFileSystem</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
+    <a href="#fsspec_rs.LocalFileSystem.storage_options_type">LocalFileSystem.storage_options_type</a>
+  </li>
+  <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.LocalFileSystem.protocol">LocalFileSystem.protocol</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
@@ -2717,6 +2747,9 @@ blocks are allowed to be. Disallows further writing to this file.</p>
   </li>
   <li class="fd-toc-item" data-depth="2">
     <a href="#fsspec_rs.S3FileSystem">S3FileSystem</a>
+  </li>
+  <li class="fd-toc-item" data-depth="3">
+    <a href="#fsspec_rs.S3FileSystem.storage_options_type">S3FileSystem.storage_options_type</a>
   </li>
   <li class="fd-toc-item" data-depth="3">
     <a href="#fsspec_rs.S3FileSystem.protocol">S3FileSystem.protocol</a>

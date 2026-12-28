@@ -708,19 +708,32 @@ replaces its factory and drops its cached instances.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">LocalFs</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">auto_mkdir</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">memory</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">git</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GitFs</span></code>, with the <code class="docutils literal notranslate"><span class="pre">git</span></code> feature on native targets</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">path</span></code>, <code class="docutils literal notranslate"><span class="pre">ref</span></code>, <code class="docutils literal notranslate"><span class="pre">writable</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">memory</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">MemoryFs</span></code>, one per process</p></td>
 <td><p>none</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">s3</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">s3</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">S3Fs</span></code>, one instance per bucket</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">key</span></code>, <code class="docutils literal notranslate"><span class="pre">secret</span></code>, <code class="docutils literal notranslate"><span class="pre">token</span></code>, <code class="docutils literal notranslate"><span class="pre">profile</span></code>, <code class="docutils literal notranslate"><span class="pre">endpoint_url</span></code>, <code class="docutils literal notranslate"><span class="pre">region</span></code>, <code class="docutils literal notranslate"><span class="pre">anon</span></code>, <code class="docutils literal notranslate"><span class="pre">virtual_hosted_style_request</span></code>, <code class="docutils literal notranslate"><span class="pre">connect_timeout</span></code>, <code class="docutils literal notranslate"><span class="pre">request_timeout</span></code>, <code class="docutils literal notranslate"><span class="pre">max_retries</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">key</span></code>, <code class="docutils literal notranslate"><span class="pre">secret</span></code>, <code class="docutils literal notranslate"><span class="pre">token</span></code>, <code class="docutils literal notranslate"><span class="pre">profile</span></code>, <code class="docutils literal notranslate"><span class="pre">endpoint_url</span></code>, <code class="docutils literal notranslate"><span class="pre">region</span></code>, <code class="docutils literal notranslate"><span class="pre">anon</span></code>, <code class="docutils literal notranslate"><span class="pre">virtual_hosted_style_request</span></code>, <code class="docutils literal notranslate"><span class="pre">connect_timeout</span></code>, <code class="docutils literal notranslate"><span class="pre">request_timeout</span></code>, <code class="docutils literal notranslate"><span class="pre">max_retries</span></code>, <code class="docutils literal notranslate"><span class="pre">conditional_multipart</span></code></p></td>
 </tr>
 </tbody>
 </table>
 <p>Registry and C options encode timeouts as finite positive seconds and <code class="docutils literal notranslate"><span class="pre">max_retries</span></code>
 as a nonnegative integer, all supplied as strings. Unknown options are rejected. Boolean options accept <code class="docutils literal notranslate"><span class="pre">true</span></code>, <code class="docutils literal notranslate"><span class="pre">false</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code>, and <code class="docutils literal notranslate"><span class="pre">0</span></code>.
 <code class="docutils literal notranslate"><span class="pre">FilesystemRegistry::empty()</span></code> starts with no protocols.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">registry.storage_options_schema(&quot;s3&quot;)</span></code> to inspect a backend without
+opening it. The method returns the JSON Schema published by the registered
+<code class="docutils literal notranslate"><span class="pre">FilesystemFactory</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for an unknown protocol or a factory without
+a schema. The local, Git and S3 factories embed the schemas in <code class="docutils literal notranslate"><span class="pre">rust/schemas</span></code>.</p>
+<p>The schemas describe typed inputs shared with Python. To use S3 options
+with <code class="docutils literal notranslate"><span class="pre">url_to_fs</span></code>, put the bucket in the URL, flatten <code class="docutils literal notranslate"><span class="pre">client_options</span></code> into
+the options map, omit nulls and encode values as strings. The native
+<code class="docutils literal notranslate"><span class="pre">virtual_hosted_style_request</span></code> option is specific to the Rust registry.
+The backend still checks credential combinations at construction time.</p>
 <p><code class="docutils literal notranslate"><span class="pre">DEFAULT_FILESYSTEMS</span></code> is a process-wide registry. The <code class="docutils literal notranslate"><span class="pre">register_filesystem</span></code> and
 <code class="docutils literal notranslate"><span class="pre">url_to_fs</span></code> functions use it.</p>
 <p><code class="docutils literal notranslate"><span class="pre">FilesystemRegistry::url_to_fs_shared(&amp;lock,</span> <span class="pre">url,</span> <span class="pre">options)</span></code> resolves through a

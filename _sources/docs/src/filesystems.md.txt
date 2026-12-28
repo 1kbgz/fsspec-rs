@@ -6,6 +6,7 @@ Importing `fsspec_rs` registers the protocols with fsspec:
 | Filesystem       | Protocols             | Class                        |
 | ---------------- | --------------------- | ---------------------------- |
 | Local filesystem | `file-rs`, `local-rs` | `fsspec_rs.LocalFileSystem`  |
+| Git repository   | `git-rs`              | `fsspec_rs.GitFileSystem`    |
 | In memory        | `memory-rs`           | `fsspec_rs.MemoryFileSystem` |
 | Amazon S3        | `s3-rs`               | `fsspec_rs.S3FileSystem`     |
 
@@ -18,6 +19,45 @@ import fsspec_rs
 with fsspec.open("file-rs:///tmp/example.txt", "rb") as f:
     data = f.read()
 ```
+
+## Inspect backend options
+
+Look up `storage_options_type` on the filesystem class to inspect or validate
+options before opening a filesystem. The local, Git and S3 classes expose
+`LocalFileSystemOptions`, `GitFileSystemOptions` and `S3FileSystemOptions`.
+The memory backend takes no backend-specific options and returns `None`.
+
+```python
+from dataclasses import fields
+
+import fsspec
+from fsspec_rs import S3FileSystemOptions
+
+cls = fsspec.get_filesystem_class("s3-rs")
+assert cls.storage_options_type is S3FileSystemOptions
+names = [field.name for field in fields(cls.storage_options_type)]
+
+kwargs = {"bucket": "example", "anon": True, "client_options": {"max_retries": 2}}
+options = cls.storage_options_type(**kwargs)
+fs = cls(**kwargs)
+assert fs.storage_options == kwargs
+```
+
+The filesystem constructor validates the backend options itself, so the
+separate validation call is optional. Use canonical names in the model.
+For example, the S3 constructor accepts an endpoint in `client_kwargs`,
+while the model takes `endpoint_url` directly. Shared fsspec arguments such
+as `max_paths` go directly to the filesystem.
+
+When Pydantic v2 is installed, validation automatically uses strict Pydantic
+dataclasses. Install `fsspec-rs[config]` to request this dependency.
+`pydantic.TypeAdapter(S3FileSystemOptions).json_schema()` returns the model's
+JSON Schema. Without Pydantic v2, the classes use standard dataclasses and
+validate their fields in Python.
+
+`fs.storage_options` remains fsspec's dictionary of constructor arguments.
+It can contain explicit credentials. Avoid logging it or the output of
+`dataclasses.asdict(options)`.
 
 ## Local filesystem
 
