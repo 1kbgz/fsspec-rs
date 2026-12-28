@@ -25,6 +25,8 @@ class _RegistryWatch(PathWatch):
 class RegistryFileSystem(FileSystem):
     """Subclass with the protocol name registered by the native backend."""
 
+    storage_options_type = None
+
     def __init__(self, **storage_options):
         super().__init__(**storage_options)
         # Unknown protocols fall back to Python fsspec, which would recurse here.

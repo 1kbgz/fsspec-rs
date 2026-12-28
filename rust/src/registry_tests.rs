@@ -283,7 +283,9 @@ fn schema_discovery_tracks_the_registered_factory() {
     assert_eq!(registry.storage_options_schema("local"), Some(local));
     assert!(local.contains("auto_mkdir"));
     assert_eq!(registry.storage_options_schema("unknown"), None);
-    assert_eq!(registry.storage_options_schema("memory"), None);
+    let memory = registry.storage_options_schema("memory").unwrap();
+    assert!(memory.contains(r#""properties": {}"#));
+    assert!(memory.contains(r#""additionalProperties": false"#));
     #[cfg(all(feature = "git", not(target_arch = "wasm32")))]
     assert!(registry
         .storage_options_schema("git")

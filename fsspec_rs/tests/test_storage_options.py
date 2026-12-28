@@ -1,6 +1,7 @@
 """Backend options can be inspected and validated before opening a filesystem."""
 
 import json
+import pickle
 import subprocess
 import sys
 from dataclasses import asdict, fields
@@ -18,6 +19,7 @@ from fsspec_rs import (
     LocalFileSystem,
     LocalFileSystemOptions,
     MemoryFileSystem,
+    RegistryFileSystem,
     S3FileSystem,
     S3FileSystemOptions,
 )
@@ -26,7 +28,6 @@ from fsspec_rs import (
 def test_local_storage_options(tmp_path):
     cls = fsspec.get_filesystem_class("file-rs")
     assert cls.storage_options_type is LocalFileSystemOptions
-    assert MemoryFileSystem.storage_options_type is None
     assert [field.name for field in fields(cls.storage_options_type)] == ["auto_mkdir"]
     options = cls.storage_options_type(auto_mkdir=True)
     fs = cls(**asdict(options), max_paths=3)
@@ -39,6 +40,29 @@ def test_local_storage_options(tmp_path):
     assert LocalFileSystem(True).auto_mkdir is True
     with pytest.raises((TypeError, ValueError)):
         cls.storage_options_type(auto_mkdir="false")
+
+
+def test_empty_memory_and_unknown_registry_options():
+    cls = fsspec.get_filesystem_class("memory-rs")
+    assert cls is MemoryFileSystem
+    assert fields(cls.storage_options_type) == ()
+    assert RegistryFileSystem.storage_options_type is None
+    with pytest.raises((TypeError, ValueError)):
+        cls.storage_options_type(unknown=True)
+    fs = cls(max_paths=3)
+    assert fs.dircache.max_paths == 3
+    assert fs.storage_options == {"max_paths": 3}
+    assert pickle.loads(pickle.dumps(fs)) is fs
+
+
+def test_local_aliases_respect_config_and_explicit_options(monkeypatch):
+    assert fsspec.get_filesystem_class("local-rs") is fsspec.get_filesystem_class("file-rs")
+    monkeypatch.setitem(conf, "file-rs", {"auto_mkdir": True})
+    fs = fsspec.filesystem("local-rs", auto_mkdir=False)
+    assert fs.auto_mkdir is False
+    assert fs is fsspec.filesystem("file-rs", auto_mkdir=False)
+    assert pickle.loads(pickle.dumps(fs)) is fs
+    assert fsspec.filesystem("file-rs").auto_mkdir is True
 
 
 def test_git_storage_options():
@@ -145,7 +169,7 @@ def test_invalid_s3_options(options, monkeypatch):
             constructor(**options)
 
 
-@pytest.mark.parametrize("cls,name", [(LocalFileSystem, "local"), (S3FileSystem, "s3"), (GitFileSystem, "git")])
+@pytest.mark.parametrize("cls,name", [(LocalFileSystem, "local"), (S3FileSystem, "s3"), (GitFileSystem, "git"), (MemoryFileSystem, "memory")])
 def test_rust_schema_matches_model(cls, name):
     pydantic = pytest.importorskip("pydantic", minversion="2")
     path = Path(__file__).resolve().parents[2] / "rust" / "schemas" / f"{name}.json"

@@ -95,7 +95,7 @@ impl Default for FilesystemRegistry {
         let mut registry = Self::empty();
         registry.register("file", LocalFactory);
         registry.register("local", LocalFactory);
-        registry.register("memory", memory_filesystem);
+        registry.register("memory", MemoryFactory);
         #[cfg(all(feature = "git", not(target_arch = "wasm32")))]
         registry.register("git", crate::git::GitFactory);
         #[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
@@ -384,12 +384,19 @@ impl FilesystemFactory for LocalFactory {
     }
 }
 
-/// One [`MemoryFs`] per process: the registry caches the instance, and it takes no options.
-fn memory_filesystem(_path: &str, options: &FsOptions) -> FsResult<SharedFileSystem> {
-    if let Some(key) = options.keys().next() {
-        return Err(unknown_option("memory", key));
+struct MemoryFactory;
+
+impl FilesystemFactory for MemoryFactory {
+    fn storage_options_schema(&self) -> Option<&str> {
+        Some(include_str!("../schemas/memory.json"))
     }
-    Ok(Arc::new(MemoryFs::new()))
+
+    fn create(&self, _path: &str, options: &FsOptions) -> FsResult<SharedFileSystem> {
+        if let Some(key) = options.keys().next() {
+            return Err(unknown_option("memory", key));
+        }
+        Ok(Arc::new(MemoryFs::new()))
+    }
 }
 
 /// Builds one [`S3Fs`] per bucket from the same option names as the Python `S3Fs`:

@@ -1,0 +1,7 @@
+{
+  "additionalProperties": false,
+  "description": "Options for the shared in-memory store.",
+  "properties": {},
+  "title": "MemoryFileSystemOptions",
+  "type": "object"
+}

@@ -41,7 +41,7 @@ from fsspec_rs.fsspec_rs import (
 )
 from fsspec_rs.git import GitFileSystem, GitFileSystemOptions
 from fsspec_rs.local import LocalFile, LocalFileSystem, LocalFileSystemOptions
-from fsspec_rs.memory import MemoryFile, MemoryFileSystem
+from fsspec_rs.memory import MemoryFile, MemoryFileSystem, MemoryFileSystemOptions
 
 _register("git-rs", GitFileSystem)
 _register("file-rs", LocalFileSystem)

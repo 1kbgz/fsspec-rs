@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from fsspec_rs._conditions import pipe_file as _pipe_file, reject_unsupported_conditions
 from fsspec_rs._files import FileSystem, _NativeFile
 from fsspec_rs._ranges import cat_ranges as _cat_ranges
+from fsspec_rs._storage_options import MemoryFileSystemOptions
 from fsspec_rs.fsspec_rs import IoCapabilities, Match, Missing, RangeReadResult, ReadResult, RustMemoryFs, WriteResult
 
 
@@ -19,6 +20,7 @@ class MemoryFileSystem(FileSystem):
     """
 
     protocol = ("memory-rs",)
+    storage_options_type = MemoryFileSystemOptions
     root_marker = "/"
 
     @classmethod
