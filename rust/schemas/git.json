@@ -1,0 +1,23 @@
+{
+  "additionalProperties": false,
+  "description": "Repository and revision to open after resolving URL and path aliases.",
+  "properties": {
+    "path": {
+      "default": ".",
+      "title": "Path",
+      "type": "string"
+    },
+    "ref": {
+      "default": "HEAD",
+      "title": "Ref",
+      "type": "string"
+    },
+    "writable": {
+      "default": false,
+      "title": "Writable",
+      "type": "boolean"
+    }
+  },
+  "title": "GitFileSystemOptions",
+  "type": "object"
+}

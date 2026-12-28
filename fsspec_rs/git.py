@@ -6,6 +6,7 @@ import os
 from fsspec_rs._conditions import pipe_file as _pipe_file, reject_unsupported_conditions
 from fsspec_rs._files import FileSystem
 from fsspec_rs._ranges import cat_ranges as _cat_ranges
+from fsspec_rs._storage_options import GitFileSystemOptions
 from fsspec_rs.fsspec_rs import RustGitFs
 
 
@@ -17,6 +18,7 @@ class _GitReader(io.BufferedReader):
 class GitFileSystem(FileSystem):
     """Read committed Git files, or write one file per commit on a named bare branch."""
 
+    storage_options_type = GitFileSystemOptions
     protocol = "git-rs"
     root_marker = ""
     cachable = False  # A relative repository or the default repository depends on cwd.
@@ -25,10 +27,19 @@ class GitFileSystem(FileSystem):
         if kwargs.get("target_protocol") not in (None, "file", "local"):
             raise ValueError("Git requires a local repository")
         super().__init__(**kwargs)
-        self.path = os.path.abspath(fo or path or os.curdir)
-        self.ref = ref or "HEAD"
-        self._rust = RustGitFs(self.path, self.ref, writable)
-        self._writable = writable
+        if fo not in (None, ""):
+            path = fo
+        if isinstance(path, os.PathLike):
+            path = os.fspath(path)
+        options = self.storage_options_type(
+            path=os.curdir if path in (None, "") else path,
+            ref="HEAD" if ref in (None, "") else ref,
+            writable=writable,
+        )
+        self.path = os.path.abspath(options.path)
+        self.ref = options.ref
+        self._writable = options.writable
+        self._rust = RustGitFs(self.path, self.ref, self._writable)
 
     @classmethod
     def _get_kwargs_from_urls(cls, path):

@@ -429,15 +429,27 @@ replaces its factory and drops its cached instances.
 
 `FilesystemRegistry::default()` registers:
 
-| Protocol        | Filesystem                      | Options                                                                                                                                                    |
-| --------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `file`, `local` | `LocalFs`                       | `auto_mkdir`                                                                                                                                               |
-| `memory`        | `MemoryFs`, one per process     | none                                                                                                                                                       |
-| `s3`            | `S3Fs`, one instance per bucket | `key`, `secret`, `token`, `profile`, `endpoint_url`, `region`, `anon`, `virtual_hosted_style_request`, `connect_timeout`, `request_timeout`, `max_retries` |
+| Protocol        | Filesystem                                        | Options                                                                                                                                                                             |
+| --------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file`, `local` | `LocalFs`                                         | `auto_mkdir`                                                                                                                                                                        |
+| `git`           | `GitFs`, with the `git` feature on native targets | `path`, `ref`, `writable`                                                                                                                                                           |
+| `memory`        | `MemoryFs`, one per process                       | none                                                                                                                                                                                |
+| `s3`            | `S3Fs`, one instance per bucket                   | `key`, `secret`, `token`, `profile`, `endpoint_url`, `region`, `anon`, `virtual_hosted_style_request`, `connect_timeout`, `request_timeout`, `max_retries`, `conditional_multipart` |
 
 Registry and C options encode timeouts as finite positive seconds and `max_retries`
 as a nonnegative integer, all supplied as strings. Unknown options are rejected. Boolean options accept `true`, `false`, `1`, and `0`.
 `FilesystemRegistry::empty()` starts with no protocols.
+
+Use `registry.storage_options_schema("s3")` to inspect a backend without
+opening it. The method returns the JSON Schema published by the registered
+`FilesystemFactory`, or `None` for an unknown protocol or a factory without
+a schema. The local, Git and S3 factories embed the schemas in `rust/schemas`.
+
+The schemas describe typed inputs shared with Python. To use S3 options
+with `url_to_fs`, put the bucket in the URL, flatten `client_options` into
+the options map, omit nulls and encode values as strings. The native
+`virtual_hosted_style_request` option is specific to the Rust registry.
+The backend still checks credential combinations at construction time.
 
 `DEFAULT_FILESYSTEMS` is a process-wide registry. The `register_filesystem` and
 `url_to_fs` functions use it.

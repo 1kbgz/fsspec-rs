@@ -8,6 +8,7 @@ from fsspec.spec import AbstractBufferedFile
 from fsspec_rs._conditions import pipe_file as _pipe_file, reject_unsupported_conditions
 from fsspec_rs._files import FileSystem
 from fsspec_rs._ranges import cat_ranges as _cat_ranges
+from fsspec_rs._storage_options import LocalFileSystemOptions
 from fsspec_rs.fsspec_rs import IoCapabilities, Match, Missing, RangeReadResult, ReadResult, RustLocalFs, WriteResult
 
 _WINDOWS = os.sep == "\\"
@@ -32,6 +33,7 @@ class LocalFileSystem(FileSystem):
     which owns the ``("file", "local")`` protocol names.
     """
 
+    storage_options_type = LocalFileSystemOptions
     protocol = ("file-rs", "local-rs")
     local_file = True
 
@@ -50,8 +52,9 @@ class LocalFileSystem(FileSystem):
 
     def __init__(self, auto_mkdir: bool = False, **storage_options):
         super().__init__(**storage_options)
-        self._rust = RustLocalFs(auto_mkdir=auto_mkdir)
-        self.auto_mkdir = auto_mkdir
+        options = self.storage_options_type(auto_mkdir=auto_mkdir)
+        self.auto_mkdir = options.auto_mkdir
+        self._rust = RustLocalFs(auto_mkdir=self.auto_mkdir)
 
     # Core primitives — delegated to Rust
 

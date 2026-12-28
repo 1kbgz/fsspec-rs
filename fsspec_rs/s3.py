@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import asdict
 
 from fsspec.config import conf
 from fsspec.spec import AbstractBufferedFile
@@ -8,7 +9,13 @@ from fsspec.spec import AbstractBufferedFile
 from fsspec_rs._conditions import pipe_file as _pipe_file, reject_unsupported_conditions
 from fsspec_rs._files import FileSystem
 from fsspec_rs._ranges import cat_ranges as _cat_ranges
+from fsspec_rs._storage_options import S3ClientOptions, S3FileSystemOptions
 from fsspec_rs.fsspec_rs import IoCapabilities, Match, Missing, RangeReadResult, ReadResult, RustS3Fs, WriteResult
+
+
+class _S3Defaults:
+    def __get__(self, instance, owner):
+        return conf.get("s3", {})
 
 
 @reject_unsupported_conditions
@@ -32,7 +39,11 @@ class S3FileSystem(FileSystem):
     create-only multipart completion. Typed writes always disable automatic retries.
     """
 
+    storage_options_type = S3FileSystemOptions
     protocol = ("s3-rs",)
+    # fsspec already includes s3-rs defaults in the cache key, but we also read s3.
+    _s3_defaults = _S3Defaults()
+    _extra_tokenize_attributes = ("_s3_defaults",)
 
     @classmethod
     def _strip_protocol(cls, path):
@@ -75,30 +86,32 @@ class S3FileSystem(FileSystem):
         token: str | None = None,
         anon: bool = False,
         client_kwargs: dict | None = None,
-        client_options: dict | None = None,
+        client_options: S3ClientOptions | None = None,
         profile: str | None = None,
         **storage_options,
     ):
         super().__init__(**storage_options)
-        if not bucket:
+        if bucket is None:
             raise ValueError("bucket is required unless it is provided by an s3-rs:// URL")
 
         # Merge from fsspec.config.conf (populated by FSSPEC_S3_* env vars)
-        s3_conf = conf.get("s3", {})
+        s3_conf = self._s3_defaults
         if profile is None and key is None and secret is None and token is None:
             if not anon:
                 profile = s3_conf.get("profile")
             key = s3_conf.get("key")
             secret = s3_conf.get("secret")
             token = s3_conf.get("token")
-        endpoint_url = endpoint_url or s3_conf.get("endpoint_url")
-        region = region or s3_conf.get("region")
+        if endpoint_url in (None, ""):
+            endpoint_url = s3_conf.get("endpoint_url")
+        if region in (None, ""):
+            region = s3_conf.get("region")
 
         # Also honour client_kwargs.endpoint_url (s3fs convention)
-        if client_kwargs and not endpoint_url:
+        if client_kwargs and endpoint_url in (None, ""):
             endpoint_url = client_kwargs.get("endpoint_url")
 
-        self._rust = RustS3Fs(
+        options = self.storage_options_type(
             bucket=bucket,
             key=key,
             secret=secret,
@@ -109,7 +122,8 @@ class S3FileSystem(FileSystem):
             client_options=client_options,
             profile=profile,
         )
-        self.bucket = bucket
+        self._rust = RustS3Fs(**asdict(options))
+        self.bucket = options.bucket
 
     # Core primitives — delegated to Rust
 

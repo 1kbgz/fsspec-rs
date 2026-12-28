@@ -7,9 +7,12 @@
    :nosignatures:
 
    GitFileSystem
+   GitFileSystemOptions
    LocalFileSystem
+   LocalFileSystemOptions
    LocalFile
    S3FileSystem
+   S3FileSystemOptions
    S3File
    FileInfo
    FileType

@@ -39,8 +39,8 @@ from fsspec_rs.fsspec_rs import (
     Validator,
     WriteResult,
 )
-from fsspec_rs.git import GitFileSystem
-from fsspec_rs.local import LocalFile, LocalFileSystem
+from fsspec_rs.git import GitFileSystem, GitFileSystemOptions
+from fsspec_rs.local import LocalFile, LocalFileSystem, LocalFileSystemOptions
 from fsspec_rs.memory import MemoryFile, MemoryFileSystem
 
 _register("git-rs", GitFileSystem)
@@ -49,7 +49,7 @@ _register("local-rs", LocalFileSystem)
 _register("memory-rs", MemoryFileSystem)
 if hasattr(_native, "RustS3Fs"):
     from fsspec_rs.fsspec_rs import RustS3File, RustS3Fs
-    from fsspec_rs.s3 import S3File, S3FileSystem
+    from fsspec_rs.s3 import S3File, S3FileSystem, S3FileSystemOptions
 
     _register("s3-rs", S3FileSystem)
 del _register

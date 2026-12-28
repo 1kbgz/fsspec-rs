@@ -31,6 +31,12 @@ pub trait FilesystemFactory: MaybeSend + MaybeSync {
     /// Builds a filesystem for `path`, the URL without its `protocol://` prefix.
     fn create(&self, path: &str, options: &FsOptions) -> FsResult<SharedFileSystem>;
 
+    /// JSON Schema for the backend's typed configuration, if available.
+    /// The schema describes the model before conversion to string-valued [`FsOptions`].
+    fn storage_options_schema(&self) -> Option<&str> {
+        None
+    }
+
     /// The part of `path` that needs its own instance, such as an S3 bucket. Cached
     /// instances are keyed by protocol, this scope, and the options.
     fn instance_scope(&self, _path: &str) -> String {
@@ -50,6 +56,10 @@ where
 impl FilesystemFactory for Box<dyn FilesystemFactory> {
     fn create(&self, path: &str, options: &FsOptions) -> FsResult<SharedFileSystem> {
         (**self).create(path, options)
+    }
+
+    fn storage_options_schema(&self) -> Option<&str> {
+        (**self).storage_options_schema()
     }
 
     fn instance_scope(&self, path: &str) -> String {
@@ -83,8 +93,8 @@ impl Default for FilesystemRegistry {
     /// the respective features enabled, `s3` (`S3Fs`) and native `git` (`GitFs`).
     fn default() -> Self {
         let mut registry = Self::empty();
-        registry.register("file", local_filesystem);
-        registry.register("local", local_filesystem);
+        registry.register("file", LocalFactory);
+        registry.register("local", LocalFactory);
         registry.register("memory", memory_filesystem);
         #[cfg(all(feature = "git", not(target_arch = "wasm32")))]
         registry.register("git", crate::git::GitFactory);
@@ -113,6 +123,11 @@ impl FilesystemRegistry {
             .get_mut()
             .unwrap_or_else(PoisonError::into_inner)
             .retain(|(cached, _, _), _| cached != protocol);
+    }
+
+    /// Inspect a registered backend without opening a filesystem.
+    pub fn storage_options_schema(&self, protocol: &str) -> Option<&str> {
+        self.factories.get(protocol)?.storage_options_schema()
     }
 
     /// Registered protocols in sorted order.
@@ -350,15 +365,23 @@ fn split_protocol(url: &str) -> FsResult<(&str, &str)> {
     Ok(url.split_once("://").unwrap_or(("file", url)))
 }
 
-fn local_filesystem(_path: &str, options: &FsOptions) -> FsResult<SharedFileSystem> {
-    let mut auto_mkdir = false;
-    for (key, value) in options {
-        match key.as_str() {
-            "auto_mkdir" => auto_mkdir = parse_bool(key, value)?,
-            _ => return Err(unknown_option("local", key)),
-        }
+struct LocalFactory;
+
+impl FilesystemFactory for LocalFactory {
+    fn storage_options_schema(&self) -> Option<&str> {
+        Some(include_str!("../schemas/local.json"))
     }
-    Ok(Arc::new(LocalFs::with_auto_mkdir(auto_mkdir)))
+
+    fn create(&self, _path: &str, options: &FsOptions) -> FsResult<SharedFileSystem> {
+        let mut auto_mkdir = false;
+        for (key, value) in options {
+            match key.as_str() {
+                "auto_mkdir" => auto_mkdir = parse_bool(key, value)?,
+                _ => return Err(unknown_option("local", key)),
+            }
+        }
+        Ok(Arc::new(LocalFs::with_auto_mkdir(auto_mkdir)))
+    }
 }
 
 /// One [`MemoryFs`] per process: the registry caches the instance, and it takes no options.
@@ -377,6 +400,10 @@ struct S3Factory;
 
 #[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
 impl FilesystemFactory for S3Factory {
+    fn storage_options_schema(&self) -> Option<&str> {
+        Some(include_str!("../schemas/s3.json"))
+    }
+
     fn create(&self, path: &str, options: &FsOptions) -> FsResult<SharedFileSystem> {
         let bucket = self.instance_scope(path);
         if bucket.is_empty() {
