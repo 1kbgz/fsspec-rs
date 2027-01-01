@@ -37,12 +37,12 @@ async-trait = { version = "0.1", optional = true }
 aws-config = { version = "1", optional = true }
 aws-credential-types = { version = "1", optional = true }
 http-body = { version = "1", optional = true }
-notify = "8"
+notify = "9"
 async-channel = "2"
 futures-lite = "2"
 futures-timer = "3"
 tempfile = { version = "3", optional = true }
-git2 = { version = "0.21", optional = true, default-features = false, features = ["vendored-libgit2"] }
+git2 = { version = "0.22", optional = true, default-features = false, features = ["vendored-libgit2"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tempfile = "3"
